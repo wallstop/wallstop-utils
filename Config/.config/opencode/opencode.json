@@ -1,5 +1,94 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "model": "deepseek-coding-plan/deepseek-flash",
+  "providers": {
+    "deepseek-coding-plan": {
+      "name": "DeepSeek Coding Plan",
+      "env": ["DEEPSEEK_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1"
+      },
+      "models": {
+        "deepseek-flash": {
+          "name": "DeepSeek Flash 1017",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        },
+        "deepseek-v4-flash": {
+          "name": "DeepSeek V4 Flash",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        },
+        "deepseek-v4-pro": {
+          "name": "DeepSeek V4 Pro",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        },
+        "deepseek-v4-flash-vision-exp": {
+          "name": "DeepSeek V4 Flash Vision Exp",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
   "mcp": {
     "servers": {
       "playwright": {

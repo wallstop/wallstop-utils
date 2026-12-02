@@ -1,3 +1,6 @@
 {
-  "password": "[REDACTED]"
+  "password": "[REDACTED]",
+  "env": {
+    "DEEPSEEK_API_KEY": "[REDACTED]"
+  }
 }

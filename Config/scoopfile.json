@@ -39,8 +39,8 @@
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-11-30T23:32:53.2029122-08:00",
-      "Version": "2.43.0"
+      "Updated": "2026-12-01T23:31:56.7644919-08:00",
+      "Version": "2.43.1"
     },
     {
       "Info": "",
@@ -249,8 +249,8 @@
       "Info": "",
       "Name": "googlechrome",
       "Source": "extras",
-      "Updated": "2026-11-23T23:32:07.5768224-08:00",
-      "Version": "158.0.8127.89"
+      "Updated": "2026-12-01T23:32:07.1162685-08:00",
+      "Version": "158.0.8127.108"
     },
     {
       "Info": "",
@@ -347,8 +347,8 @@
       "Info": "",
       "Name": "llvm",
       "Source": "main",
-      "Updated": "2026-11-17T23:33:08.210847-08:00",
-      "Version": "23.1.6"
+      "Updated": "2026-12-01T23:32:35.4378262-08:00",
+      "Version": "23.1.7"
     },
     {
       "Info": "",
@@ -382,8 +382,8 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Updated": "2026-11-30T23:35:04.5239379-08:00",
-      "Version": "2026.11.16"
+      "Updated": "2026-12-01T23:32:38.1709474-08:00",
+      "Version": "2026.12.0"
     },
     {
       "Info": "",
@@ -578,8 +578,8 @@
       "Info": "",
       "Name": "shfmt",
       "Source": "main",
-      "Updated": "2026-09-15T23:39:14.0394161-07:00",
-      "Version": "3.14.1"
+      "Updated": "2026-12-01T23:32:39.6706321-08:00",
+      "Version": "3.15.0"
     },
     {
       "Info": "",
@@ -703,8 +703,8 @@
       "Info": "",
       "Name": "wp-cli",
       "Source": "main",
-      "Updated": "2026-07-24T14:11:08.9534671-07:00",
-      "Version": "2.12.0"
+      "Updated": "2026-12-01T23:32:41.3205901-08:00",
+      "Version": "3.0.1"
     },
     {
       "Info": "",
@@ -719,13 +719,13 @@
       "Manifests": 1732,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-11-30T20:33:29-08:00"
+      "Updated": "2026-12-01T20:33:53-08:00"
     },
     {
       "Manifests": 2479,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-11-30T23:30:55-08:00"
+      "Updated": "2026-12-01T23:16:19-08:00"
     },
     {
       "Manifests": 76,
@@ -737,13 +737,13 @@
       "Manifests": 135,
       "Name": "nonportable",
       "Source": "https://github.com/ScoopInstaller/Nonportable",
-      "Updated": "2026-11-30T18:38:49-08:00"
+      "Updated": "2026-12-01T14:51:44-08:00"
     },
     {
       "Manifests": 338,
       "Name": "java",
       "Source": "https://github.com/ScoopInstaller/Java",
-      "Updated": "2026-11-30T18:08:03-08:00"
+      "Updated": "2026-12-01T14:40:57-08:00"
     }
   ]
 }
