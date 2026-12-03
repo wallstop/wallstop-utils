@@ -39,8 +39,8 @@
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-12-01T23:31:56.7644919-08:00",
-      "Version": "2.43.1"
+      "Updated": "2026-12-02T23:32:11.2356329-08:00",
+      "Version": "2.43.2"
     },
     {
       "Info": "",
@@ -88,8 +88,8 @@
       "Info": "",
       "Name": "cacert",
       "Source": "main",
-      "Updated": "2026-11-05T23:32:27.5303199-08:00",
-      "Version": "2026-11-05"
+      "Updated": "2026-12-02T23:32:12.4192198-08:00",
+      "Version": "2026-12-03"
     },
     {
       "Info": "",
@@ -130,8 +130,8 @@
       "Info": "",
       "Name": "cursor",
       "Source": "extras",
-      "Updated": "2026-11-30T23:34:54.8805744-08:00",
-      "Version": "3.32.24"
+      "Updated": "2026-12-02T23:33:30.7857539-08:00",
+      "Version": "3.32.25"
     },
     {
       "Info": "",
@@ -382,8 +382,8 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Updated": "2026-12-01T23:32:38.1709474-08:00",
-      "Version": "2026.12.0"
+      "Updated": "2026-12-02T23:33:36.5804995-08:00",
+      "Version": "2026.12.1"
     },
     {
       "Info": "",
@@ -466,8 +466,8 @@
       "Info": "",
       "Name": "opencode-desktop",
       "Source": "extras",
-      "Updated": "2026-11-29T23:32:42.4055956-08:00",
-      "Version": "2.4.3"
+      "Updated": "2026-12-02T23:33:48.4197998-08:00",
+      "Version": "2.4.4"
     },
     {
       "Info": "",
@@ -585,8 +585,8 @@
       "Info": "",
       "Name": "signal",
       "Source": "extras",
-      "Updated": "2026-11-19T23:38:17.565885-08:00",
-      "Version": "8.36.0"
+      "Updated": "2026-12-02T23:33:52.4540606-08:00",
+      "Version": "8.37.0"
     },
     {
       "Info": "",
@@ -719,13 +719,13 @@
       "Manifests": 1732,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-12-01T20:33:53-08:00"
+      "Updated": "2026-12-02T20:32:52-08:00"
     },
     {
       "Manifests": 2479,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-12-01T23:16:19-08:00"
+      "Updated": "2026-12-02T20:34:07-08:00"
     },
     {
       "Manifests": 76,
@@ -743,7 +743,7 @@
       "Manifests": 338,
       "Name": "java",
       "Source": "https://github.com/ScoopInstaller/Java",
-      "Updated": "2026-12-01T14:40:57-08:00"
+      "Updated": "2026-12-02T13:36:33-08:00"
     }
   ]
 }
