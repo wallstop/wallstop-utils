@@ -39,8 +39,8 @@
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-12-02T23:32:11.2356329-08:00",
-      "Version": "2.43.2"
+      "Updated": "2026-12-04T23:31:58.6280024-08:00",
+      "Version": "2.43.3"
     },
     {
       "Info": "",
@@ -130,8 +130,8 @@
       "Info": "",
       "Name": "cursor",
       "Source": "extras",
-      "Updated": "2026-12-02T23:33:30.7857539-08:00",
-      "Version": "3.32.25"
+      "Updated": "2026-12-04T23:33:15.8153555-08:00",
+      "Version": "3.33.23"
     },
     {
       "Info": "",
@@ -228,8 +228,8 @@
       "Info": "",
       "Name": "github",
       "Source": "extras",
-      "Updated": "2026-11-27T23:35:10.7339468-08:00",
-      "Version": "3.7.1"
+      "Updated": "2026-12-04T23:33:25.9590503-08:00",
+      "Version": "3.7.2"
     },
     {
       "Info": "",
@@ -382,8 +382,8 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Updated": "2026-12-03T23:32:44.956701-08:00",
-      "Version": "2026.12.2"
+      "Updated": "2026-12-04T23:33:29.1720313-08:00",
+      "Version": "2026.12.3"
     },
     {
       "Info": "",
@@ -445,15 +445,15 @@
       "Info": "",
       "Name": "ollama",
       "Source": "main",
-      "Updated": "2026-12-03T23:33:27.7922605-08:00",
-      "Version": "0.40.20"
+      "Updated": "2026-12-04T23:34:05.1834521-08:00",
+      "Version": "0.40.21"
     },
     {
       "Info": "",
       "Name": "ollama-full",
       "Source": "extras",
-      "Updated": "2026-12-03T23:34:46.7315872-08:00",
-      "Version": "0.40.20"
+      "Updated": "2026-12-04T23:35:43.9269662-08:00",
+      "Version": "0.40.21"
     },
     {
       "Info": "",
@@ -466,8 +466,8 @@
       "Info": "",
       "Name": "opencode-desktop",
       "Source": "extras",
-      "Updated": "2026-12-02T23:33:48.4197998-08:00",
-      "Version": "2.4.4"
+      "Updated": "2026-12-04T23:36:00.6441962-08:00",
+      "Version": "2.4.5"
     },
     {
       "Info": "",
@@ -716,16 +716,16 @@
   ],
   "buckets": [
     {
-      "Manifests": 1732,
+      "Manifests": 1733,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-12-03T20:24:52-08:00"
+      "Updated": "2026-12-04T20:25:09-08:00"
     },
     {
       "Manifests": 2479,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-12-03T20:25:37-08:00"
+      "Updated": "2026-12-04T21:01:05-08:00"
     },
     {
       "Manifests": 76,
@@ -737,13 +737,13 @@
       "Manifests": 135,
       "Name": "nonportable",
       "Source": "https://github.com/ScoopInstaller/Nonportable",
-      "Updated": "2026-12-01T14:51:44-08:00"
+      "Updated": "2026-12-04T05:55:15-08:00"
     },
     {
       "Manifests": 338,
       "Name": "java",
       "Source": "https://github.com/ScoopInstaller/Java",
-      "Updated": "2026-12-03T17:06:51-08:00"
+      "Updated": "2026-12-04T05:54:03-08:00"
     }
   ]
 }
