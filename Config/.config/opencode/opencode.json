@@ -87,6 +87,92 @@
           ]
         }
       }
+    },
+    "local": {
+      "name": "Local llama.cpp",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:18082/v1"
+      },
+      "models": {
+        "qwen4": {
+          "name": "Qwen4-35B-A3B (local, 64k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "qwen": {
+          "name": "Qwen3.8-27B (local, 64k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "inkling": {
+          "name": "Inkling-2-Mini (local, 64k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
+        }
+      }
     }
   },
   "mcp": {
@@ -139,6 +225,15 @@
         "type": "remote",
         "url": "https://learn.microsoft.com/api/mcp",
         "oauth": false
+      },
+      "sound-guy": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8000/mcp/",
+        "oauth": false,
+        "timeout": {
+          "startup": 30000,
+          "execution": 120000
+        }
       }
     }
   }
