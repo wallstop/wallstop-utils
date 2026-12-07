@@ -1,6 +1,14 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "deepseek-coding-plan/deepseek-flash",
+  "compaction": {
+    "auto": true,
+    "background": false,
+    "keep": {
+      "tokens": 24000
+    },
+    "buffer": "20%"
+  },
   "providers": {
     "deepseek-coding-plan": {
       "name": "DeepSeek Coding Plan",
@@ -96,7 +104,7 @@
       },
       "models": {
         "qwen4": {
-          "name": "Qwen4-35B-A3B (local, 64k)",
+          "name": "Qwen4-35B-A3B (local, 256k)",
           "compatibility": {
             "reasoningField": "reasoning_content",
             "maxTokensField": "max_tokens"
@@ -110,7 +118,171 @@
             "output": ["text"]
           },
           "limit": {
-            "context": 65536,
+            "context": 262144,
+            "output": 16384
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "qwen4-long": {
+          "name": "Qwen4-35B-A3B (local, 512k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 524288,
+            "output": 16384
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "qwen4-lab": {
+          "name": "Qwen4-35B-A3B (local, 1M lab)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 16384
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "ornith": {
+          "name": "Ornith-1.5-35B-A3B (local, 256k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 16384
+          }
+        },
+        "qwen": {
+          "name": "Qwen3.8-27B (local, 256k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 16384
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "qwen-256k-q5": {
+          "name": "Qwen3.8-27B (local, 256k, Q5 weights + q4 KV)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 16384
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "qwen-fast": {
+          "name": "Qwen3.8-27B (local, 32k + vision)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 32768,
             "output": 8192
           },
           "variants": [
@@ -124,8 +296,8 @@
             }
           ]
         },
-        "qwen": {
-          "name": "Qwen3.8-27B (local, 64k)",
+        "qwen-512k": {
+          "name": "Qwen3.8-27B (local, 512k YaRN)",
           "compatibility": {
             "reasoningField": "reasoning_content",
             "maxTokensField": "max_tokens"
@@ -139,7 +311,36 @@
             "output": ["text"]
           },
           "limit": {
-            "context": 65536,
+            "context": 524288,
+            "output": 32768
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "qwen-1m": {
+          "name": "Qwen3.8-27B (1M slot lab, memory cliff ~30K)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 32768,
             "output": 8192
           },
           "variants": [
@@ -173,43 +374,43 @@
           }
         }
       }
+    },
+    "local-nvfp4": {
+      "name": "Local vLLM NVFP4",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:18083/v1"
+      },
+      "models": {
+        "qwen3.8-nvfp4": {
+          "name": "Qwen3.8-27B NVFP4 (vLLM, speed tier)",
+          "compatibility": {
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 16384
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   },
   "mcp": {
     "servers": {
-      "playwright": {
-        "type": "local",
-        "command": [
-          "C:\\Users\\dbfsi\\scoop\\apps\\nodejs-lts\\current\\node.exe",
-          "C:\\Users\\dbfsi\\.local\\share\\mcp-servers\\node_modules\\@playwright\\mcp\\cli.js",
-          "--executable-path",
-          "C:\\Users\\dbfsi\\AppData\\Local\\ms-playwright\\chromium-1243\\chrome-win64\\chrome.exe",
-          "--isolated"
-        ],
-        "timeout": {
-          "startup": 30000,
-          "execution": 120000
-        }
-      },
-      "chrome-devtools": {
-        "type": "local",
-        "command": [
-          "C:\\Users\\dbfsi\\scoop\\apps\\nodejs-lts\\current\\node.exe",
-          "C:\\Users\\dbfsi\\.local\\share\\mcp-servers\\node_modules\\chrome-devtools-mcp\\build\\src\\bin\\chrome-devtools-mcp.js",
-          "--executable-path",
-          "C:\\Users\\dbfsi\\AppData\\Local\\ms-playwright\\chromium-1243\\chrome-win64\\chrome.exe",
-          "--isolated",
-          "--no-usage-statistics",
-          "--no-performance-crux"
-        ],
-        "timeout": {
-          "startup": 30000,
-          "execution": 120000
-        },
-        "environment": {
-          "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
-        }
-      },
       "github": {
         "type": "local",
         "command": [
@@ -225,15 +426,6 @@
         "type": "remote",
         "url": "https://learn.microsoft.com/api/mcp",
         "oauth": false
-      },
-      "sound-guy": {
-        "type": "remote",
-        "url": "http://127.0.0.1:8000/mcp/",
-        "oauth": false,
-        "timeout": {
-          "startup": 30000,
-          "execution": 120000
-        }
       }
     }
   }

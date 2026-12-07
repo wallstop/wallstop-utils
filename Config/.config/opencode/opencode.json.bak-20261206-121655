@@ -1,0 +1,240 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "deepseek-coding-plan/deepseek-flash",
+  "providers": {
+    "deepseek-coding-plan": {
+      "name": "DeepSeek Coding Plan",
+      "env": ["DEEPSEEK_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1"
+      },
+      "models": {
+        "deepseek-flash": {
+          "name": "DeepSeek Flash 1017",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        },
+        "deepseek-v4-flash": {
+          "name": "DeepSeek V4 Flash",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        },
+        "deepseek-v4-pro": {
+          "name": "DeepSeek V4 Pro",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        },
+        "deepseek-v4-flash-vision-exp": {
+          "name": "DeepSeek V4 Flash Vision Exp",
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "settings": {
+                "reasoningEffort": "none"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "local": {
+      "name": "Local llama.cpp",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:18082/v1"
+      },
+      "models": {
+        "qwen4": {
+          "name": "Qwen4-35B-A3B (local, 64k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "qwen": {
+          "name": "Qwen3.8-27B (local, 64k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          },
+          "variants": [
+            {
+              "id": "fast",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        },
+        "inkling": {
+          "name": "Inkling-2-Mini (local, 64k)",
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          "capabilities": {
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
+        }
+      }
+    }
+  },
+  "mcp": {
+    "servers": {
+      "playwright": {
+        "type": "local",
+        "command": [
+          "C:\\Users\\dbfsi\\scoop\\apps\\nodejs-lts\\current\\node.exe",
+          "C:\\Users\\dbfsi\\.local\\share\\mcp-servers\\node_modules\\@playwright\\mcp\\cli.js",
+          "--executable-path",
+          "C:\\Users\\dbfsi\\AppData\\Local\\ms-playwright\\chromium-1243\\chrome-win64\\chrome.exe",
+          "--isolated"
+        ],
+        "timeout": {
+          "startup": 30000,
+          "execution": 120000
+        }
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "C:\\Users\\dbfsi\\scoop\\apps\\nodejs-lts\\current\\node.exe",
+          "C:\\Users\\dbfsi\\.local\\share\\mcp-servers\\node_modules\\chrome-devtools-mcp\\build\\src\\bin\\chrome-devtools-mcp.js",
+          "--executable-path",
+          "C:\\Users\\dbfsi\\AppData\\Local\\ms-playwright\\chromium-1243\\chrome-win64\\chrome.exe",
+          "--isolated",
+          "--no-usage-statistics",
+          "--no-performance-crux"
+        ],
+        "timeout": {
+          "startup": 30000,
+          "execution": 120000
+        },
+        "environment": {
+          "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
+        }
+      },
+      "github": {
+        "type": "local",
+        "command": [
+          "C:\\Users\\dbfsi\\scoop\\apps\\nodejs-lts\\current\\node.exe",
+          "C:\\Users\\dbfsi\\.local\\share\\mcp-servers\\github.mjs"
+        ],
+        "timeout": {
+          "startup": 30000,
+          "execution": 120000
+        }
+      },
+      "microsoft-learn": {
+        "type": "remote",
+        "url": "https://learn.microsoft.com/api/mcp",
+        "oauth": false
+      },
+      "sound-guy": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8000/mcp/",
+        "oauth": false,
+        "timeout": {
+          "startup": 30000,
+          "execution": 120000
+        }
+      }
+    }
+  }
+}

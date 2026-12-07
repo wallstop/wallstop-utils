@@ -144,8 +144,8 @@
       "Info": "",
       "Name": "delta",
       "Source": "main",
-      "Updated": "2026-11-26T18:25:47.8022949-08:00",
-      "Version": "0.22.0"
+      "Updated": "2026-12-06T23:31:01.1936725-08:00",
+      "Version": "0.23.0"
     },
     {
       "Info": "",
@@ -326,8 +326,8 @@
       "Info": "",
       "Name": "lazygit",
       "Source": "extras",
-      "Updated": "2026-11-18T23:31:53.7553183-08:00",
-      "Version": "0.66.3"
+      "Updated": "2026-12-06T23:31:02.0657844-08:00",
+      "Version": "0.67.0"
     },
     {
       "Info": "",
@@ -382,8 +382,8 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Updated": "2026-12-04T23:33:29.1720313-08:00",
-      "Version": "2026.12.3"
+      "Updated": "2026-12-06T23:31:05.0841636-08:00",
+      "Version": "2026.12.4"
     },
     {
       "Info": "",
@@ -494,8 +494,8 @@
       "Info": "",
       "Name": "pipx",
       "Source": "main",
-      "Updated": "2026-11-27T23:40:43.7363889-08:00",
-      "Version": "1.19.2"
+      "Updated": "2026-12-06T23:31:05.6705279-08:00",
+      "Version": "1.19.3"
     },
     {
       "Info": "",
@@ -716,16 +716,16 @@
   ],
   "buckets": [
     {
-      "Manifests": 1739,
+      "Manifests": 1740,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-12-05T20:24:56-08:00"
+      "Updated": "2026-12-06T20:28:16-08:00"
     },
     {
       "Manifests": 2480,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-12-05T20:24:49-08:00"
+      "Updated": "2026-12-06T20:28:29-08:00"
     },
     {
       "Manifests": 76,
