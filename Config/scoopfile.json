@@ -39,8 +39,8 @@
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-12-04T23:31:58.6280024-08:00",
-      "Version": "2.43.3"
+      "Updated": "2026-12-07T23:31:35.2566834-08:00",
+      "Version": "2.43.4"
     },
     {
       "Info": "",
@@ -172,8 +172,8 @@
       "Info": "",
       "Name": "fancontrol",
       "Source": "extras",
-      "Updated": "2026-11-27T23:34:51.254568-08:00",
-      "Version": "287"
+      "Updated": "2026-12-07T23:31:37.5390286-08:00",
+      "Version": "288"
     },
     {
       "Info": "",
@@ -277,8 +277,8 @@
       "Info": "",
       "Name": "hadolint",
       "Source": "main",
-      "Updated": "2026-08-27T11:39:28.2384562-07:00",
-      "Version": "2.15.1"
+      "Updated": "2026-12-07T23:31:39.3608843-08:00",
+      "Version": "2.16.1"
     },
     {
       "Info": "",
@@ -382,8 +382,8 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Updated": "2026-12-06T23:31:05.0841636-08:00",
-      "Version": "2026.12.4"
+      "Updated": "2026-12-07T23:31:42.8248215-08:00",
+      "Version": "2026.12.5"
     },
     {
       "Info": "",
@@ -592,8 +592,8 @@
       "Info": "",
       "Name": "sqlite",
       "Source": "main",
-      "Updated": "2026-10-20T23:38:33.7317418-07:00",
-      "Version": "3.54.1"
+      "Updated": "2026-12-07T23:31:44.3620734-08:00",
+      "Version": "3.55.0"
     },
     {
       "Info": "",
@@ -716,16 +716,16 @@
   ],
   "buckets": [
     {
-      "Manifests": 1740,
+      "Manifests": 1742,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-12-06T20:28:16-08:00"
+      "Updated": "2026-12-07T22:47:44-08:00"
     },
     {
-      "Manifests": 2480,
+      "Manifests": 2482,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-12-06T20:28:29-08:00"
+      "Updated": "2026-12-07T20:25:33-08:00"
     },
     {
       "Manifests": 76,
@@ -737,13 +737,13 @@
       "Manifests": 135,
       "Name": "nonportable",
       "Source": "https://github.com/ScoopInstaller/Nonportable",
-      "Updated": "2026-12-04T05:55:15-08:00"
+      "Updated": "2026-12-07T18:19:40-08:00"
     },
     {
       "Manifests": 338,
       "Name": "java",
       "Source": "https://github.com/ScoopInstaller/Java",
-      "Updated": "2026-12-04T05:54:03-08:00"
+      "Updated": "2026-12-07T13:56:06-08:00"
     }
   ]
 }
