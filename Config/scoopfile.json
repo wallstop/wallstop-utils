@@ -39,8 +39,8 @@
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-12-07T23:31:35.2566834-08:00",
-      "Version": "2.43.4"
+      "Updated": "2026-12-08T23:31:51.5323771-08:00",
+      "Version": "2.43.5"
     },
     {
       "Info": "",
@@ -130,8 +130,8 @@
       "Info": "",
       "Name": "cursor",
       "Source": "extras",
-      "Updated": "2026-12-04T23:33:15.8153555-08:00",
-      "Version": "3.33.23"
+      "Updated": "2026-12-08T23:32:28.0759952-08:00",
+      "Version": "3.33.38"
     },
     {
       "Info": "",
@@ -235,8 +235,8 @@
       "Info": "",
       "Name": "go",
       "Source": "main",
-      "Updated": "2026-11-10T23:33:09.9520783-08:00",
-      "Version": "1.27.4"
+      "Updated": "2026-12-08T23:33:13.745129-08:00",
+      "Version": "1.27.5"
     },
     {
       "Info": "Held package",
@@ -249,8 +249,8 @@
       "Info": "",
       "Name": "googlechrome",
       "Source": "extras",
-      "Updated": "2026-12-01T23:32:07.1162685-08:00",
-      "Version": "158.0.8127.108"
+      "Updated": "2026-12-08T23:33:22.131191-08:00",
+      "Version": "159.0.8154.59"
     },
     {
       "Info": "",
@@ -466,8 +466,8 @@
       "Info": "",
       "Name": "opencode-desktop",
       "Source": "extras",
-      "Updated": "2026-12-04T23:36:00.6441962-08:00",
-      "Version": "2.4.5"
+      "Updated": "2026-12-08T23:33:29.3199423-08:00",
+      "Version": "2.4.6"
     },
     {
       "Info": "",
@@ -620,8 +620,8 @@
       "Info": "",
       "Name": "thunderbird",
       "Source": "extras",
-      "Updated": "2026-11-25T23:32:40.3385421-08:00",
-      "Version": "161.0"
+      "Updated": "2026-12-08T23:33:34.7269118-08:00",
+      "Version": "162.0"
     },
     {
       "Info": "",
@@ -719,13 +719,13 @@
       "Manifests": 1742,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-12-07T22:47:44-08:00"
+      "Updated": "2026-12-08T20:30:34-08:00"
     },
     {
       "Manifests": 2482,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-12-07T20:25:33-08:00"
+      "Updated": "2026-12-08T20:30:20-08:00"
     },
     {
       "Manifests": 76,
@@ -743,7 +743,7 @@
       "Manifests": 338,
       "Name": "java",
       "Source": "https://github.com/ScoopInstaller/Java",
-      "Updated": "2026-12-07T13:56:06-08:00"
+      "Updated": "2026-12-08T02:57:53-08:00"
     }
   ]
 }
