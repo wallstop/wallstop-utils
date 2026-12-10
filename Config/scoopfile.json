@@ -39,8 +39,8 @@
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-12-08T23:31:51.5323771-08:00",
-      "Version": "2.43.5"
+      "Updated": "2026-12-09T23:31:49.4810995-08:00",
+      "Version": "2.43.6"
     },
     {
       "Info": "",
@@ -123,8 +123,8 @@
       "Info": "",
       "Name": "curl",
       "Source": "main",
-      "Updated": "2026-12-03T23:32:23.9956603-08:00",
-      "Version": "8.23.0_11"
+      "Updated": "2026-12-09T23:31:52.3430369-08:00",
+      "Version": "8.24.0_1"
     },
     {
       "Info": "",
@@ -158,8 +158,8 @@
       "Info": "",
       "Name": "deno",
       "Source": "main",
-      "Updated": "2026-10-21T23:33:27.2458583-07:00",
-      "Version": "2.9.8"
+      "Updated": "2026-12-09T23:31:54.5432593-08:00",
+      "Version": "2.9.9"
     },
     {
       "Info": "",
@@ -221,8 +221,8 @@
       "Info": "",
       "Name": "ghostscript",
       "Source": "main",
-      "Updated": "2026-09-15T23:34:38.2761812-07:00",
-      "Version": "10.08.0"
+      "Updated": "2026-12-09T23:31:59.9100425-08:00",
+      "Version": "10.08.1"
     },
     {
       "Info": "",
@@ -382,8 +382,8 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Updated": "2026-12-07T23:31:42.8248215-08:00",
-      "Version": "2026.12.5"
+      "Updated": "2026-12-09T23:32:02.4410194-08:00",
+      "Version": "2026.12.6"
     },
     {
       "Info": "",
@@ -466,8 +466,8 @@
       "Info": "",
       "Name": "opencode-desktop",
       "Source": "extras",
-      "Updated": "2026-12-08T23:33:29.3199423-08:00",
-      "Version": "2.4.6"
+      "Updated": "2026-12-09T23:32:08.4561611-08:00",
+      "Version": "2.5.1"
     },
     {
       "Info": "",
@@ -494,8 +494,8 @@
       "Info": "",
       "Name": "pipx",
       "Source": "main",
-      "Updated": "2026-12-06T23:31:05.6705279-08:00",
-      "Version": "1.19.3"
+      "Updated": "2026-12-09T23:32:08.8456836-08:00",
+      "Version": "1.19.4"
     },
     {
       "Info": "",
@@ -719,31 +719,31 @@
       "Manifests": 1742,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-12-08T20:30:34-08:00"
+      "Updated": "2026-12-09T20:31:12-08:00"
     },
     {
       "Manifests": 2482,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-12-08T20:30:20-08:00"
+      "Updated": "2026-12-09T20:30:27-08:00"
     },
     {
       "Manifests": 76,
       "Name": "sysinternals",
       "Source": "https://github.com/niheaven/scoop-sysinternals",
-      "Updated": "2026-11-18T01:49:15-08:00"
+      "Updated": "2026-12-09T19:38:17-08:00"
     },
     {
       "Manifests": 135,
       "Name": "nonportable",
       "Source": "https://github.com/ScoopInstaller/Nonportable",
-      "Updated": "2026-12-07T18:19:40-08:00"
+      "Updated": "2026-12-09T10:03:06-08:00"
     },
     {
       "Manifests": 338,
       "Name": "java",
       "Source": "https://github.com/ScoopInstaller/Java",
-      "Updated": "2026-12-08T02:57:53-08:00"
+      "Updated": "2026-12-09T19:04:34-08:00"
     }
   ]
 }
