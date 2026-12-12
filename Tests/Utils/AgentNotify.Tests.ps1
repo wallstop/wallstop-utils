@@ -1,7 +1,16 @@
 Set-StrictMode -Version Latest
 
 BeforeDiscovery {
-    $bashToolingAvailableForDiscovery = $true
+    # The bash offline suite runs on the Linux precommit-linux lane
+    # (script-quality.yml), not here: on Windows it costs ~82s of Git-Bash
+    # subprocess tax inside the pwsh7 lane, while Linux runs it in ~16s.
+    # The layout-contract Describe above still runs on every platform.
+    $compatibilityHelpersPath = Join-Path -Path $PSScriptRoot -ChildPath '../../Scripts/Utils/Common/CompatibilityHelpers.ps1'
+    . $compatibilityHelpersPath
+    $bashToolingAvailableForDiscovery = -not (Test-IsWindowsPlatform)
+    if (-not $bashToolingAvailableForDiscovery) {
+        Write-Verbose "AgentNotify Pester gate: Windows host; bash suite runs on the Linux lane, skipping here."
+    }
     foreach ($tool in @('bash', 'jq')) {
         if (-not (Get-Command -Name $tool -ErrorAction SilentlyContinue)) {
             $bashToolingAvailableForDiscovery = $false

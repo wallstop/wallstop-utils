@@ -154,6 +154,15 @@ jobs:
         shell: pwsh
         run: ./Scripts/Utils/Quality/Test-LlmHarness.ps1
 
+      # AgentNotify bash offline suite lives here (Linux) instead of inside
+      # the Windows pwsh7 Pester lane, where Git-Bash subprocess tax made it
+      # the single most expensive test case (~82s vs ~16s on Linux). The
+      # Pester wrapper in Tests/Utils/AgentNotify.Tests.ps1 skips its bash
+      # Describe on Windows; the layout contracts still run everywhere.
+      - name: Run AgentNotify bash suite
+        shell: bash
+        run: bash Scripts/AgentNotify/tests/run.sh
+
       - name: Security pattern checks
         shell: bash
         run: |

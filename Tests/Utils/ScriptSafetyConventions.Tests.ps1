@@ -436,6 +436,14 @@ BeforeDiscovery { $script:ready = $true }
         $content | Should -Match 'E_AGENT_NOTIFY_SUITE_CAPTURE_FAILED'
         $content | Should -Not -Match '\$process\.Kill\('
         $content | Should -Not -Match '\.WaitForExit\(\s*\)'
+        $content | Should -Match 'Test-IsWindowsPlatform' -Because (
+            'The bash suite Describe must skip on Windows (it runs on the Linux precommit lane); only the layout contracts run on Windows.'
+        )
+
+        $workflow = (Get-Content -Path $script:crossLanguageWorkflowPath -Raw) -replace "`r", ''
+        $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]*bash Scripts/AgentNotify/tests/run\.sh' -Because (
+            'The AgentNotify bash offline suite must execute in the Linux precommit lane (script-quality.yml) so the Windows pwsh7 lane does not pay its Git-Bash subprocess tax.'
+        )
     }
 
     It "does not truncate FunctionDefinitionAst matches before exact-cardinality assertions" {
