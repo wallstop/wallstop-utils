@@ -1678,9 +1678,9 @@ Describe "CI scope expansion" {
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*\$winPs51TestPaths\s*=\s*@\([\s\S]*WindowsPowerShell51RuntimeSmoke\.Tests\.ps1[\s\S]*CompatibilityHelpers\.Tests\.ps1[\s\S]*CompatibilityConventions\.Tests\.ps1[\s\S]*Install-PowerShellQualityModules\.Tests\.ps1[\s\S]*Get-UnresolvedPRComments\.Tests\.ps1'
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-TestPath\s+\$winPs51TestPaths[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-winps51\.xml"'
         $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*timeout-minutes:\s+20'
-        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-pwsh7\.xml"'
-        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*\$pwsh7TestPaths\s*=\s*@\([\s\S]*GitExperience\.Tests\.ps1[\s\S]*& \$pesterGateScript[\s\S]*-TestPath\s+\$pwsh7TestPaths' -Because (
-            'The pwsh7 lane must enumerate Tests/*.Tests.ps1 excluding only GitExperience.Tests.ps1 (covered by the git-experience workflow matrix); the union-coverage convention test pins the exclusion set.'
+        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-pwsh7-shard\$\(\$env:PWSH7_SHARD\)\.xml"'
+        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*\$shard1TestPaths\s*=\s*@\([\s\S]*\$shard2TestPaths\s*=\s*@\([\s\S]*& \$pesterGateScript[\s\S]*-TestPath\s+\$pwsh7TestPaths' -Because (
+            'The pwsh7 lane must run two explicit balanced shards selected by PWSH7_SHARD; the union-coverage convention test pins shard contents and the single exclusion.'
         )
         $workflow | Should -Match 'Windows PowerShell 5\.1 Pester duration: \$elapsedSeconds seconds'
         $workflow | Should -Match 'PowerShell 7\+ Pester duration: \$elapsedSeconds seconds'
@@ -1691,28 +1691,49 @@ Describe "CI scope expansion" {
         $workflow | Should -Not -Match 'Install-PowerShellQualityModules\.ps1 -Modules Pester,PSScriptAnalyzer'
     }
 
-    It "keeps pwsh7 full-suite exclusions exact, minimal, and covered by another lane" {
+    It "keeps pwsh7 shard lists disjoint, complete, and singly excluding a covered-elsewhere file" {
         $workflow = (Get-Content -Path $script:crossLanguageWorkflowPath -Raw) -replace "`r", ''
-        $excludedNames = @(
-            [System.Text.RegularExpressions.Regex]::Matches($workflow, '\$_\.Name\s+-ne\s+"(?<name>[^"]+)"') |
-                ForEach-Object { $_.Groups['name'].Value } |
-                Sort-Object -Unique
-        )
+        $jobStart = $workflow.IndexOf('powershell-tests-pwsh7:')
+        $jobEnd = $workflow.IndexOf('validation-summary:', $jobStart)
+        $jobStart | Should -BeGreaterThan -1 -Because 'The pwsh7 job block must exist in script-quality.yml.'
+        $jobEnd | Should -BeGreaterThan $jobStart -Because 'The pwsh7 job block must precede validation-summary.'
+        $jobRegion = $workflow.Substring($jobStart, $jobEnd - $jobStart)
 
-        $excludedNames | Should -Be @('GitExperience.Tests.ps1') -Because (
-            'The pwsh7 lane must exclude exactly GitExperience.Tests.ps1 from the full Tests tree; any new exclusion must be justified here and proven covered elsewhere.'
+        $shard1Start = $jobRegion.IndexOf('$shard1TestPaths')
+        $shard2Start = $jobRegion.IndexOf('$shard2TestPaths')
+        $shard1Start | Should -BeGreaterThan -1 -Because 'Shard 1 path list must exist in the pwsh7 job.'
+        $shard2Start | Should -BeGreaterThan $shard1Start -Because 'Shard 2 path list must follow shard 1 in the pwsh7 job.'
+        $shard1Region = $jobRegion.Substring($shard1Start, $shard2Start - $shard1Start)
+        $shard2Region = $jobRegion.Substring($shard2Start)
+
+        $testPathPattern = '"(?<path>Tests/[^"]+\.Tests\.ps1)"'
+        $shard1Files = @([System.Text.RegularExpressions.Regex]::Matches($shard1Region, $testPathPattern) | ForEach-Object { $_.Groups['path'].Value })
+        $shard2Files = @([System.Text.RegularExpressions.Regex]::Matches($shard2Region, $testPathPattern) | ForEach-Object { $_.Groups['path'].Value })
+        $shard1Files.Count | Should -BeGreaterThan 0 -Because 'Shard 1 must list at least one test file.'
+        $shard2Files.Count | Should -BeGreaterThan 0 -Because 'Shard 2 must list at least one test file.'
+
+        $overlap = @($shard1Files | Where-Object { $shard2Files -contains $_ })
+        $overlap.Count | Should -Be 0 -Because "Shards must be disjoint; overlapping entries would run twice. Overlap: $($overlap -join ', ')"
+
+        $testsRoot = Join-Path -Path $script:repoRoot -ChildPath 'Tests'
+        $diskFiles = @(
+            Get-ChildItem -LiteralPath $testsRoot -Recurse -Filter '*.Tests.ps1' -File |
+                ForEach-Object {
+                    $relative = Get-RelativePathCompat -BasePath $script:repoRoot -TargetPath $_.FullName
+                    ($relative -replace '[\\/]+', '/')
+                }
+        )
+        $shardedFiles = @($shard1Files) + @($shard2Files)
+        $excludedFiles = @($diskFiles | Where-Object { $shardedFiles -notcontains $_ } | Sort-Object)
+        $excludedFiles | Should -Be @('Tests/Utils/GitExperience.Tests.ps1') -Because (
+            'Shard union must equal every Tests/*.Tests.ps1 except GitExperience.Tests.ps1; any new exclusion must be justified here and proven covered elsewhere, and any new test file must be added to a shard.'
         )
 
         $gitExperienceWorkflowPath = Join-Path -Path $script:repoRoot -ChildPath '.github/workflows/git-experience.yml'
         $gitExperienceWorkflow = (Get-Content -Path $gitExperienceWorkflowPath -Raw) -replace "`r", ''
-        foreach ($excludedName in $excludedNames) {
-            $excludedFiles = @(Get-ChildItem -LiteralPath (Join-Path -Path $script:repoRoot -ChildPath 'Tests') -Recurse -Filter $excludedName -File)
-            $excludedFiles.Count | Should -Be 1 -Because "Excluded test file '$excludedName' must exist exactly once under Tests/."
-
-            $gitExperienceWorkflow | Should -Match ([regex]::Escape($excludedName)) -Because (
-                "Excluded test '$excludedName' must be covered by the git-experience workflow (ubuntu/macos/windows pwsh + windows powershell matrix)."
-            )
-        }
+        $gitExperienceWorkflow | Should -Match 'GitExperience\.Tests\.ps1' -Because (
+            'The excluded GitExperience.Tests.ps1 must be covered by the git-experience workflow (ubuntu/macos/windows pwsh + windows powershell matrix).'
+        )
         $gitExperienceWorkflow | Should -Match 'Invoke-PesterQualityGate\.ps1' -Because (
             'The git-experience workflow must actually execute its Pester tests through the shared gate.'
         )
@@ -1724,14 +1745,14 @@ Describe "CI scope expansion" {
 
         $crossLanguageUploadBlocks = @(Get-GitHubWorkflowStepBlocks -WorkflowContent $crossLanguageWorkflow -StepName 'Upload test results')
         $winPsUploadBlocks = @($crossLanguageUploadBlocks | Where-Object { $_ -match '(?m)^[^\S\r\n]*name:[^\S\r\n]+pester-winps51[^\S\r\n]*$' })
-        $pwshUploadBlocks = @($crossLanguageUploadBlocks | Where-Object { $_ -match '(?m)^[^\S\r\n]*name:[^\S\r\n]+pester-pwsh7[^\S\r\n]*$' })
+        $pwshUploadBlocks = @($crossLanguageUploadBlocks | Where-Object { $_ -match '(?m)^[^\S\r\n]*name:[^\S\r\n]+pester-pwsh7-shard[^\r\n]*$' })
 
         $winPsUploadBlocks.Count | Should -Be 1 -Because 'The Windows PowerShell 5.1 Pester artifact upload step should be uniquely identifiable.'
         $pwshUploadBlocks.Count | Should -Be 1 -Because 'The PowerShell 7+ Pester artifact upload step should be uniquely identifiable.'
         $winPsUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*if:[^\S\r\n]+always\(\)[^\S\r\n]*$'
         $winPsUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*path:[^\S\r\n]+testresults-winps51\.xml[^\S\r\n]*$'
         $pwshUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*if:[^\S\r\n]+always\(\)[^\S\r\n]*$'
-        $pwshUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*path:[^\S\r\n]+testresults-pwsh7\.xml[^\S\r\n]*$'
+        $pwshUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*path:[^\S\r\n]+testresults-pwsh7-shard[^\r\n]*\.xml[^\S\r\n]*$'
 
         $prUploadBlocks = @(Get-GitHubWorkflowStepBlocks -WorkflowContent $prSummarizerWorkflow -StepName 'Upload Pester test results')
         $prUploadBlocks.Count | Should -Be 1 -Because 'The PR summarizer Pester artifact upload step should be uniquely identifiable.'
@@ -5146,6 +5167,7 @@ Describe "Windows runner-loss resilience conventions" {
         $rerunWorkflow | Should -Match 'workflows:\s*\["Script Quality"\]' -Because 'Only Script Quality failures may trigger the rerun.'
         $rerunWorkflow | Should -Match "workflow_run\.conclusion\s*==\s*'failure'.*workflow_run\.run_attempt\s*==\s*1" -Because 'The rerun must be single-shot: first-attempt failures only, so a genuinely failing or re-failing run is left red.'
         $rerunWorkflow | Should -Match 'lost communication' -Because 'The rerun gate must require the runner-loss signature (lost-communication annotation or abnormal >25m Windows Pester job duration), not any failure.'
+        $rerunWorkflow | Should -Match 'PowerShell tests \(PowerShell 7\+\) shard ' -Because 'The rerun gate must recognize the sharded pwsh7 job names (PowerShell tests (PowerShell 7+) shard N).'
         $rerunWorkflow | Should -Match 'push\|pull_request' -Because 'Scheduled/manual runs must not be auto-rerun; only push and pull_request failures qualify.'
         $rerunWorkflow | Should -Match 'gh run rerun "\$RUN_ID" --failed' -Because 'Recovery must rerun only the failed jobs of the affected run.'
         $rerunWorkflow | Should -Match '(?m)^\s*actions:\s*write\s*$' -Because '`gh run rerun` requires actions: write.'

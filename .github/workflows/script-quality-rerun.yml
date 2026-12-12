@@ -58,7 +58,7 @@ jobs:
           while IFS=$'\t' read -r job_id job_name started_at completed_at; do
             [[ -n "$job_id" ]] || continue
             case "$job_name" in
-              "PowerShell tests (PowerShell 7+)"|"PowerShell tests (Windows PowerShell 5.1)") ;;
+              "PowerShell tests (PowerShell 7+) shard "*|"PowerShell tests (Windows PowerShell 5.1)") ;;
               *) continue ;;
             esac
 
