@@ -62,8 +62,9 @@ for wall-clock.
   (~18s); ScriptSafetyConventions gate passes (52–63s local
   elapsed, per-case PSI ~7s class / truncation 1.32s /
   function-params 1.85s locally); PrePushHook gate passes (24s
-  local, budget-sleep dominated); actionlint clean on both
-  workflows; shard lists verified disjoint and complete against
+  local, budget-sleep dominated); actionlint clean on all touched
+  workflows (script-quality, script-quality-rerun, git-experience);
+  shard lists verified disjoint and complete against
   disk (45 files = 46 − GitExperience) by the new union test.
 - Projected Windows Pester sum after Phase 1: ~220s (463 − 100
   GitExperience − 82 AgentNotify − ~20 ScriptSafety − ~40

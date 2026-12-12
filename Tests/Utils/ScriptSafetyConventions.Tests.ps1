@@ -444,7 +444,7 @@ BeforeDiscovery { $script:ready = $true }
         $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]*bash Scripts/AgentNotify/tests/run\.sh' -Because (
             'The AgentNotify bash offline suite must execute in the Linux precommit lane (script-quality.yml) so the Windows pwsh7 lane does not pay its Git-Bash subprocess tax.'
         )
-        $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]*timeout-minutes:\s+10' -Because (
+        $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]{0,200}?timeout-minutes:\s+10' -Because (
             'The Linux AgentNotify step must be time-bounded; precommit-linux has no job timeout, so a hung run.sh would otherwise burn the 360m default.'
         )
         $workflow | Should -Match 'FAIL:\[\[:space:\]\]\*0' -Because (
@@ -1706,6 +1706,7 @@ Describe "CI scope expansion" {
         $jobRegion = $workflow.Substring($jobStart, $jobEnd - $jobStart)
         $jobRegion | Should -Match 'shard:\s*\[1,\s*2\]' -Because 'The pwsh7 matrix must define exactly shards 1 and 2; the step selection fails closed on any other value.'
         $jobRegion | Should -Match 'fail-fast:\s*false' -Because 'Both shards must run to completion so one shard failure never hides the other shard result.'
+        $jobRegion | Should -Match 'E_CI_PWSH7_SHARD_UNEXPECTED' -Because 'Shard selection must fail closed on any unexpected PWSH7_SHARD value instead of silently running shard 2.'
 
         $shard1Start = $jobRegion.IndexOf('$shard1TestPaths')
         $shard2Start = $jobRegion.IndexOf('$shard2TestPaths')
@@ -5182,7 +5183,7 @@ Describe "Windows runner-loss resilience conventions" {
         $rerunWorkflow | Should -Match 'workflow_run' -Because 'The rerun must be triggered by completion of the Script Quality workflow.'
         $rerunWorkflow | Should -Match 'workflows:\s*\["Script Quality"\]' -Because 'Only Script Quality failures may trigger the rerun.'
         $rerunWorkflow | Should -Match "workflow_run\.conclusion\s*==\s*'failure'.*workflow_run\.run_attempt\s*==\s*1" -Because 'The rerun must be single-shot: first-attempt failures only, so a genuinely failing or re-failing run is left red.'
-        $rerunWorkflow | Should -Match 'lost communication' -Because 'The rerun gate must require the runner-loss signature (lost-communication annotation or abnormal >25m Windows Pester job duration), not any failure.'
+        $rerunWorkflow | Should -Match 'lost communication' -Because 'The rerun gate must require the runner-loss signature (lost-communication annotation or abnormal per-job duration: >25m pwsh7 shards, >12m WinPS51), not any failure.'
         $rerunWorkflow | Should -Match 'PowerShell tests \(PowerShell 7\+\) shard ' -Because 'The rerun gate must recognize the sharded pwsh7 job names (PowerShell tests (PowerShell 7+) shard N).'
         $rerunWorkflow | Should -Match 'duration_threshold_minutes=12' -Because 'WinPS51 (15m job cap) must use a 12m duration threshold; the >25m pwsh7 threshold would be unreachable under its cap.'
         $rerunWorkflow | Should -Match 'Windows PowerShell 5\.1' -Because 'The per-job duration threshold must special-case the WinPS51 job.'
