@@ -1,0 +1,87 @@
+name: Script Quality runner-loss auto-rerun
+
+# Durable mitigation for GitHub-hosted Windows runner loss during the
+# Script Quality Pester lanes. RCA (three incidents: 2026-09-02 pwsh7,
+# 2026-12-12 pwsh7 + WinPS51): the runner dies mid-step (~45 min jobs,
+# "hosted runner lost communication with the server" check-run
+# annotation, step/jobs API frozen, log blob never uploaded). The
+# in-step timeout cannot fire on a dead runner, and no in-job retry
+# can survive it, so recovery must come from a separate workflow:
+# when a Script Quality run fails on its first attempt with the
+# runner-loss signature on a Windows Pester job, rerun its failed
+# jobs exactly once on a fresh runner. Genuine fast test failures
+# (short duration, no lost-communication annotation) are NOT rerun
+# and stay red immediately. The run_attempt gate makes the rerun
+# single-shot: a rerun that fails again (attempt 2) is left alone.
+#
+# workflow_run always executes the default-branch version of this
+# workflow; it never checks out or executes PR-head code. Event
+# values reach the shell only through environment variables.
+on:
+  workflow_run:
+    workflows: ["Script Quality"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: script-quality-rerun-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun-runner-loss:
+    name: Rerun failed jobs once on runner-loss signature
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun failed Script Quality jobs on runner-loss signature
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+
+          case "$RUN_EVENT" in
+            push|pull_request) ;;
+            *)
+              echo "Skipping rerun for event '$RUN_EVENT' (only push/pull_request runs are auto-rerun)."
+              exit 0
+              ;;
+          esac
+
+          jobs_json="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")"
+          qualifies=0
+          while IFS=$'\t' read -r job_id job_name started_at completed_at; do
+            [[ -n "$job_id" ]] || continue
+            case "$job_name" in
+              "PowerShell tests (PowerShell 7+)"|"PowerShell tests (Windows PowerShell 5.1)") ;;
+              *) continue ;;
+            esac
+
+            annotations=""
+            if raw_annotations="$(gh api "repos/${REPO}/check-runs/${job_id}/annotations" --jq '[.[].message] | join(" ")' 2>/dev/null)"; then
+              annotations="$raw_annotations"
+            fi
+            duration_minutes=$(( ($(date -d "$completed_at" +%s) - $(date -d "$started_at" +%s)) / 60 ))
+
+            if printf '%s' "$annotations" | grep -qi "lost communication"; then
+              echo "Runner-loss annotation on '$job_name' (duration ${duration_minutes}m): qualifies for rerun."
+              qualifies=1
+            elif [[ "$duration_minutes" -gt 25 ]]; then
+              echo "Abnormal duration ${duration_minutes}m on '$job_name' with annotation '${annotations:0:120}': qualifies for rerun."
+              qualifies=1
+            else
+              echo "Genuine fast failure on '$job_name' (duration ${duration_minutes}m, annotation '${annotations:0:120}'): not rerunning."
+            fi
+          done < <(printf '%s' "$jobs_json" | jq -r '.jobs[] | select(.conclusion == "failure" and .completed_at != null) | [.id, .name, .started_at, .completed_at] | @tsv')
+
+          if [[ "$qualifies" -eq 1 ]]; then
+            echo "Rerunning failed jobs of run ${RUN_ID} (single attempt-gated rerun)."
+            gh run rerun "$RUN_ID" --failed
+          else
+            echo "No runner-loss signature on run ${RUN_ID}; leaving the failure as-is."
+          fi

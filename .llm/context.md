@@ -17,7 +17,7 @@ All front-end wrapper files must point here and should not duplicate policy text
 4. Preserve CI lane contracts:
    - Windows PR lane remains changed-file scoped for AHK and batch.
    - Windows PR lane keeps 180-second runtime budget.
-   - Nightly deep lane remains available for full-repo checks.
+   - Nightly deep lane remains available for full-repo checks. Windows runner-loss (hosted runner lost communication) is a recurring GitHub-side failure class for the Windows Pester lanes (2026-09-02 pwsh7, 2026-12-12 pwsh7 + WinPS51; ~45m dead-runner jobs whose in-step timeouts cannot fire): the lanes carry job-level timeouts as backstops (WinPS51 job 15m over its 10m step; pwsh7 job 30m over its 20m step, raised from 10m because healthy pwsh7 runs already reach ~9m), and `.github/workflows/script-quality-rerun.yml` (`workflow_run` on Script Quality, first-attempt push/PR failures only) reruns failed jobs exactly once when a Windows Pester job shows the runner-loss signature (lost-communication annotation or >25m duration); genuine fast test failures are never auto-rerun and stay red.
    - AutoHotkey scripts in both `Scripts/AutoHotKey/` and `Config/.config/` remain v2-only (`#Requires AutoHotkey v2`); dependency-free static checks and safe `-Fix` recovery must run before optional runtime AutoHotkey probing.
    - Targeted Windows language checks must keep explicit scope semantics: `TargetFiles` input that resolves to zero existing targets must skip without silently widening to full-repo validation.
 5. Do not introduce heavyweight installs into PR fast lanes.

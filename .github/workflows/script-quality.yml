@@ -720,6 +720,7 @@ jobs:
   powershell-tests-winps51:
     name: PowerShell tests (Windows PowerShell 5.1)
     runs-on: windows-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -786,6 +787,7 @@ jobs:
   powershell-tests-pwsh7:
     name: PowerShell tests (PowerShell 7+)
     runs-on: windows-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -819,7 +821,7 @@ jobs:
 
       - name: Run Pester suite under PowerShell 7+
         shell: pwsh
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           $ErrorActionPreference = "Stop"
           $start = Get-Date
