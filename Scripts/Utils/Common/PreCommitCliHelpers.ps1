@@ -60,7 +60,7 @@ function Get-RequiredPreCommitVersion {
     }
 
     $requirementsContent = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $requirementsPath -ErrorAction Stop).Path, [System.Text.Encoding]::UTF8)
-    $match = [System.Text.RegularExpressions.Regex]::Match($requirementsContent, '(?m)^\s*pre-commit==(?<version>[0-9]+(?:\.[0-9]+){1,3})\s*(?:#.*)?$')
+    $match = [System.Text.RegularExpressions.Regex]::Match($requirementsContent, '(?m)^\s*pre-commit==(?<version>[0-9]+(?:\.[0-9]+){1,3})\s*\\?\s*(?:#.*)?$')
     if (-not $match.Success) {
         throw "E_VALIDATION_PRECOMMIT_REQUIREMENTS_INVALID: requirements.txt must contain an exact 'pre-commit==<version>' pin."
     }

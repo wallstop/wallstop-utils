@@ -36,6 +36,15 @@ Describe "PreCommitCliHelpers" {
         Get-RequiredPreCommitVersion -RepositoryRoot $repoRoot | Should -Be "4.6.0"
     }
 
+    It "reads an exact pre-commit pin from a hash-pinned requirements declaration" {
+        $repoRoot = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString("N"))
+        [System.IO.Directory]::CreateDirectory($repoRoot) | Out-Null
+        $requirementsPath = Join-Path -Path $repoRoot -ChildPath "requirements.txt"
+        [System.IO.File]::WriteAllText($requirementsPath, "pre-commit==4.6.0 \`n    --hash=sha256:8f5d7bfb021ecdbcd9d49d89847082dd24172ccde534390081a679ad046e2441`n", [System.Text.UTF8Encoding]::new($false))
+
+        Get-RequiredPreCommitVersion -RepositoryRoot $repoRoot | Should -Be "4.6.0"
+    }
+
     It "throws a stable diagnostic when requirements.txt is missing" {
         $repoRoot = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString("N"))
         [System.IO.Directory]::CreateDirectory($repoRoot) | Out-Null
