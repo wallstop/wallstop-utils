@@ -1650,6 +1650,9 @@ Describe "CI scope expansion" {
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-TestPath\s+\$winPs51TestPaths[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-winps51\.xml"'
         $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*timeout-minutes:\s+20'
         $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-pwsh7\.xml"'
+        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*\$pwsh7TestPaths\s*=\s*@\([\s\S]*GitExperience\.Tests\.ps1[\s\S]*& \$pesterGateScript[\s\S]*-TestPath\s+\$pwsh7TestPaths' -Because (
+            'The pwsh7 lane must enumerate Tests/*.Tests.ps1 excluding only GitExperience.Tests.ps1 (covered by the git-experience workflow matrix); the union-coverage convention test pins the exclusion set.'
+        )
         $workflow | Should -Match 'Windows PowerShell 5\.1 Pester duration: \$elapsedSeconds seconds'
         $workflow | Should -Match 'PowerShell 7\+ Pester duration: \$elapsedSeconds seconds'
         $workflow | Should -Match 'Install Pester 5 \(Windows PowerShell 5\.1\)[\s\S]*Install-PowerShellQualityModules\.ps1 -Modules Pester'
@@ -1657,6 +1660,33 @@ Describe "CI scope expansion" {
         $workflow | Should -Match 'powershell-compat-analyzer:[\s\S]*Install-PowerShellQualityModules\.ps1 -Modules PSScriptAnalyzer'
         $workflow | Should -Not -Match 'Install Pester 5[^\r\n]*PSScriptAnalyzer'
         $workflow | Should -Not -Match 'Install-PowerShellQualityModules\.ps1 -Modules Pester,PSScriptAnalyzer'
+    }
+
+    It "keeps pwsh7 full-suite exclusions exact, minimal, and covered by another lane" {
+        $workflow = (Get-Content -Path $script:crossLanguageWorkflowPath -Raw) -replace "`r", ''
+        $excludedNames = @(
+            [System.Text.RegularExpressions.Regex]::Matches($workflow, '\$_\.Name\s+-ne\s+"(?<name>[^"]+)"') |
+                ForEach-Object { $_.Groups['name'].Value } |
+                Sort-Object -Unique
+        )
+
+        $excludedNames | Should -Be @('GitExperience.Tests.ps1') -Because (
+            'The pwsh7 lane must exclude exactly GitExperience.Tests.ps1 from the full Tests tree; any new exclusion must be justified here and proven covered elsewhere.'
+        )
+
+        $gitExperienceWorkflowPath = Join-Path -Path $script:repoRoot -ChildPath '.github/workflows/git-experience.yml'
+        $gitExperienceWorkflow = (Get-Content -Path $gitExperienceWorkflowPath -Raw) -replace "`r", ''
+        foreach ($excludedName in $excludedNames) {
+            $excludedFiles = @(Get-ChildItem -LiteralPath (Join-Path -Path $script:repoRoot -ChildPath 'Tests') -Recurse -Filter $excludedName -File)
+            $excludedFiles.Count | Should -Be 1 -Because "Excluded test file '$excludedName' must exist exactly once under Tests/."
+
+            $gitExperienceWorkflow | Should -Match ([regex]::Escape($excludedName)) -Because (
+                "Excluded test '$excludedName' must be covered by the git-experience workflow (ubuntu/macos/windows pwsh + windows powershell matrix)."
+            )
+        }
+        $gitExperienceWorkflow | Should -Match 'Invoke-PesterQualityGate\.ps1' -Because (
+            'The git-experience workflow must actually execute its Pester tests through the shared gate.'
+        )
     }
 
     It "keeps each Pester XML artifact upload bound to its own always-run step" {

@@ -830,7 +830,18 @@ jobs:
             if (-not (Test-Path -Path $pesterGateScript -PathType Leaf)) {
               throw "E_CI_PESTER_GATE_SCRIPT_MISSING: Pester quality gate script not found at '$pesterGateScript'."
             }
-            & $pesterGateScript -TestPath "Tests" -OutputVerbosity None -DiagnosticsPrefix "PS7+ Pester" -TestResultOutputPath "testresults-pwsh7.xml"
+            # Full Tests tree minus GitExperience.Tests.ps1: that file is already
+            # executed by git-experience.yml on ubuntu/macos/windows pwsh and
+            # windows powershell, so running it here only duplicated ~100s of
+            # Windows subprocess work. The union-coverage policy test keeps this
+            # exclusion list exact and complete.
+            $pwsh7TestPaths = @(
+              Get-ChildItem -LiteralPath "Tests" -Recurse -Filter "*.Tests.ps1" -File |
+                Where-Object { $_.Name -ne "GitExperience.Tests.ps1" } |
+                Sort-Object -Property FullName |
+                ForEach-Object { $_.FullName }
+            )
+            & $pesterGateScript -TestPath $pwsh7TestPaths -OutputVerbosity None -DiagnosticsPrefix "PS7+ Pester" -TestResultOutputPath "testresults-pwsh7.xml"
           } finally {
             $elapsedSeconds = [int]([Math]::Round(((Get-Date) - $start).TotalSeconds, 0))
             Write-Host "PowerShell 7+ Pester duration: $elapsedSeconds seconds"
