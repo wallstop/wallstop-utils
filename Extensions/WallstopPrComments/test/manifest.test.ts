@@ -119,8 +119,8 @@ test('extension runtime floor supports the Node version required by production d
   assert.ok(Number(nodeEngineMatch[1]) >= 20, 'the extension must not package an entity dependency requiring an obsolete Node major');
   assert.match(
     workflow,
-    /uses:\s*actions\/setup-node@v\d+\.\d+\.\d+/u,
-    'extension CI must pin setup-node to an exact semver release so Dependabot owns action updates',
+    /uses:\s*actions\/setup-node@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+/u,
+    'extension CI must pin setup-node to a full commit SHA with a version comment so Dependabot owns action updates',
   );
   assert.match(
     workflow,
