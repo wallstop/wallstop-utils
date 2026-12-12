@@ -89,6 +89,17 @@ Windows PowerShell 5.1 profile alike).
   file; was ~17 ms). On Windows the non-interactive win is larger
   (no 5.1 PSReadLine import, no pshazz init, no double-load); measure
   on the host with a `pwsh -NoLogo` loop before/after restore.
+- Adversarial review (sub-agent) reproduced three restore defects in
+  degraded backup layouts and a StrictMode hazard in the profiles, all
+  fixed with scenario tests added: empty canonical/fallback arrays
+  binding as `$null` and throwing under `Set-StrictMode` mid-restore;
+  named fallbacks being consulted before the AllHosts canonical
+  snapshot (now: AllHosts target has no named fallbacks, CurrentHost
+  targets never fall back to the minimal AllHosts backup); and bare
+  unset-global reads in profiles (now `Test-Path variable:global:…`
+  probes, loaded-flag latched only after setup completes). The
+  unprefixed `profile.ps1` snapshot is a legacy full-profile copy, only
+  consulted when no prefixed AllHosts backup exists.
 - Not verifiable in this Linux container: actual Windows Terminal
   split behavior and 5.1 runtime. The WT settings change is the
   documented `splitMode: duplicate` contract, the profile wrapper is

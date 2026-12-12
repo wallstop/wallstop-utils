@@ -46,6 +46,12 @@ try {
 
     $prefixedBackups = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($candidate in @($candidateBackups) + @($allHostsCandidateBackups)) {
+        # Unprefixed canonical snapshots are not profile-specific backups; without
+        # this skip the canonical Microsoft leaf would register a spurious
+        # 'Microsoft.PowerShell' key (profileName='Microsoft.PowerShell').
+        if ($candidate.Name -ieq $profileLeafName -or $candidate.Name -ieq $allHostsLeafName) {
+            continue
+        }
         if ($candidate.Name -match '^(?<profileName>[^_]+)_(?<leafName>.+)$' -and ($Matches['leafName'] -ieq $profileLeafName -or $Matches['leafName'] -ieq $allHostsLeafName)) {
             if (-not $prefixedBackups.ContainsKey($Matches['profileName'])) {
                 $prefixedBackups[$Matches['profileName']] = $candidate.FullName
@@ -88,13 +94,18 @@ try {
             return $profileBackups[$profileName]
         }
 
-        foreach ($fallbackName in $fallbackProfileNames) {
-            if ($profileBackups.ContainsKey($fallbackName)) {
-                return $profileBackups[$fallbackName]
+        # Empty arrays bind as $null to the typed array parameters; iterating
+        # or dereferencing them under Set-StrictMode would throw instead of
+        # falling through to the next source.
+        if ($null -ne $fallbackProfileNames) {
+            foreach ($fallbackName in $fallbackProfileNames) {
+                if ($profileBackups.ContainsKey($fallbackName)) {
+                    return $profileBackups[$fallbackName]
+                }
             }
         }
 
-        if ($canonicalSource.Count -gt 0) {
+        if ($null -ne $canonicalSource -and $canonicalSource.Count -gt 0) {
             return $canonicalSource[0].FullName
         }
 
@@ -117,7 +128,12 @@ try {
         [void]$profileTargets.Add([pscustomobject]@{
                 Name         = 'CurrentUserCurrentHost'
                 Path         = $currentUserCurrentHostPath
-                FallbackList = @('CurrentUserAllHosts', 'WindowsPowerShellFallback')
+                # Never fall back to CurrentUserAllHosts: that backup is the
+                # minimal session-independent profile and would leave this
+                # slot without PSReadLine/pshazz/WT setup. The canonical
+                # Microsoft snapshot (checked after named fallbacks) is the
+                # correct cross-source fallback here.
+                FallbackList = @('WindowsPowerShellFallback')
             })
     }
 
@@ -126,7 +142,11 @@ try {
         [void]$profileTargets.Add([pscustomobject]@{
                 Name         = 'CurrentUserAllHosts'
                 Path         = $currentUserAllHostsPath
-                FallbackList = @('CurrentUserCurrentHost', 'WindowsPowerShellFallback')
+                # Empty on purpose: selection is own prefixed backup, then
+                # the AllHosts canonical snapshot, then the legacy default.
+                # Any named fallback here would be consulted BEFORE the
+                # canonical snapshot and could shadow it.
+                FallbackList = @()
             })
     }
 
@@ -139,7 +159,9 @@ try {
             [void]$profileTargets.Add([pscustomobject]@{
                     Name         = 'WindowsPowerShellFallback'
                     Path         = $windowsPowerShellLegacyPath
-                    FallbackList = @('CurrentUserCurrentHost', 'CurrentUserAllHosts')
+                    # Same cross-leaf rule as CurrentUserCurrentHost: the
+                    # minimal AllHosts backup must never fill a CurrentHost slot.
+                    FallbackList = @('CurrentUserCurrentHost')
                 })
         }
     }
@@ -160,10 +182,14 @@ try {
         # The AllHosts target's canonical fallback is the AllHosts snapshot
         # (profile.ps1), not the CurrentHost canonical
         # Microsoft.PowerShell_profile.ps1; the CurrentHost profile already
-        # owns interactive setup and copying it here would run it twice.
+        # owns interactive setup and copying it here would run it twice
+        # (the once-per-session profile guard bounds that legacy path).
         # Its own prefixed backup (CurrentUserAllHosts_profile.ps1) is
         # preferred over every fallback, so the minimal AllHosts profile
-        # from backup is what lands in the AllHosts slot.
+        # from backup is what lands in the AllHosts slot. Note the
+        # unprefixed profile.ps1 snapshot is a legacy full-profile copy
+        # (byte-identical to the 5.1 fallback); it is only consulted when
+        # no prefixed AllHosts backup exists.
         $targetCanonicalSource = if ($target.Name -eq 'CurrentUserAllHosts') { $allHostsCanonicalBackup } else { $canonicalBackup }
         $sourcePath = Get-PreferredBackupForProfileName -profileName $target.Name -fallbackProfileNames $target.FallbackList -profileBackups $prefixedBackups -canonicalSource $targetCanonicalSource -defaultBackup $fallbackBackupPath
 

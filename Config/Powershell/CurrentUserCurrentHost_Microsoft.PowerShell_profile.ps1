@@ -10,8 +10,10 @@
 # here, after which the Windows Terminal working-directory reporting below
 # wraps whatever prompt pshazz installed.
 $wallstopInteractiveHost = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
-if ($wallstopInteractiveHost -and -not $global:__WallstopInteractiveProfileLoaded) {
-    $global:__WallstopInteractiveProfileLoaded = $true
+# Test-Path probe (not a bare global read) so re-sourcing stays safe when the
+# session preset Set-StrictMode, where reading an unset variable throws.
+$wallstopSetupAlreadyLoaded = Test-Path -Path variable:global:__WallstopInteractiveProfileLoaded
+if ($wallstopInteractiveHost -and -not $wallstopSetupAlreadyLoaded) {
 
     # The console host normally loads PSReadLine itself for interactive
     # sessions; only import it explicitly when that has not happened yet.
@@ -47,12 +49,16 @@ if ($wallstopInteractiveHost -and -not $global:__WallstopInteractiveProfileLoade
     if ($null -ne $pshazzCommand) {
         try { pshazz init } catch { }
     }
+
+    # Mark setup as done only after it ran; a failed attempt stays retryable
+    # by re-sourcing the profile instead of being latched for the session.
+    $global:__WallstopInteractiveProfileLoaded = $true
 }
 # >>> wt-cwd-split (report CWD to Windows Terminal via OSC 9;9; enables duplicate tab/pane dir inheritance) >>>
 if ($env:WT_SESSION) {
     # re-run resilient: if something re-executed this profile and replaced the prompt
     # (e.g. a prompt tool re-initialising), re-capture and re-wrap; skip if already ours.
-    $isOurs = ($null -ne $global:__WT_CWD_SPLIT_WRAPPER_SB -and $function:prompt -eq $global:__WT_CWD_SPLIT_WRAPPER_SB)
+    $isOurs = ((Test-Path -Path variable:global:__WT_CWD_SPLIT_WRAPPER_SB) -and $function:prompt -eq $global:__WT_CWD_SPLIT_WRAPPER_SB)
     if (-not $isOurs) {
         $global:__WT_CWD_SPLIT_ORIGINAL_PROMPT = $function:prompt
         function global:prompt {
