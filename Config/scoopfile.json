@@ -32,15 +32,15 @@
       "Info": "",
       "Name": "autologon",
       "Source": "sysinternals",
-      "Updated": "2026-05-05T09:37:40.9631402-07:00",
-      "Version": "3.10"
+      "Updated": "2026-12-11T20:19:42.1165743-08:00",
+      "Version": "3.11"
     },
     {
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-12-09T23:31:49.4810995-08:00",
-      "Version": "2.43.6"
+      "Updated": "2026-12-11T20:20:09.725892-08:00",
+      "Version": "2.43.7"
     },
     {
       "Info": "",
@@ -60,8 +60,8 @@
       "Info": "",
       "Name": "bazel-buildtools",
       "Source": "main",
-      "Updated": "2026-10-28T23:32:15.814186-07:00",
-      "Version": "10.2.0"
+      "Updated": "2026-12-11T20:20:12.0316717-08:00",
+      "Version": "10.3.0"
     },
     {
       "Info": "",
@@ -130,8 +130,8 @@
       "Info": "",
       "Name": "cursor",
       "Source": "extras",
-      "Updated": "2026-12-08T23:32:28.0759952-08:00",
-      "Version": "3.33.38"
+      "Updated": "2026-12-11T20:20:29.7894307-08:00",
+      "Version": "3.34.8"
     },
     {
       "Info": "",
@@ -214,8 +214,8 @@
       "Info": "",
       "Name": "gh",
       "Source": "main",
-      "Updated": "2026-12-03T23:32:26.8091322-08:00",
-      "Version": "2.106.1"
+      "Updated": "2026-12-11T20:20:30.784018-08:00",
+      "Version": "2.107.0"
     },
     {
       "Info": "",
@@ -228,8 +228,8 @@
       "Info": "",
       "Name": "github",
       "Source": "extras",
-      "Updated": "2026-12-04T23:33:25.9590503-08:00",
-      "Version": "3.7.2"
+      "Updated": "2026-12-11T20:21:01.5719859-08:00",
+      "Version": "4.0.0"
     },
     {
       "Info": "",
@@ -263,8 +263,8 @@
       "Info": "",
       "Name": "gradle",
       "Source": "main",
-      "Updated": "2026-11-27T23:38:09.3841648-08:00",
-      "Version": "9.9.3"
+      "Updated": "2026-12-11T20:22:53.134064-08:00",
+      "Version": "9.9.4"
     },
     {
       "Info": "",
@@ -445,8 +445,8 @@
       "Info": "",
       "Name": "ollama",
       "Source": "main",
-      "Updated": "2026-12-04T23:34:05.1834521-08:00",
-      "Version": "0.40.21"
+      "Updated": "2026-12-11T20:23:20.4418108-08:00",
+      "Version": "0.40.22"
     },
     {
       "Info": "",
@@ -494,8 +494,8 @@
       "Info": "",
       "Name": "pipx",
       "Source": "main",
-      "Updated": "2026-12-09T23:32:08.8456836-08:00",
-      "Version": "1.19.4"
+      "Updated": "2026-12-11T20:23:20.8838612-08:00",
+      "Version": "1.21.1"
     },
     {
       "Info": "",
@@ -515,8 +515,8 @@
       "Info": "",
       "Name": "process-explorer",
       "Source": "sysinternals",
-      "Updated": "2026-11-05T23:36:40.0693917-08:00",
-      "Version": "17.21"
+      "Updated": "2026-12-11T20:23:22.2109211-08:00",
+      "Version": "17.22"
     },
     {
       "Info": "",
@@ -585,8 +585,8 @@
       "Info": "",
       "Name": "signal",
       "Source": "extras",
-      "Updated": "2026-12-02T23:33:52.4540606-08:00",
-      "Version": "8.37.0"
+      "Updated": "2026-12-11T20:23:25.3769905-08:00",
+      "Version": "8.38.0"
     },
     {
       "Info": "",
@@ -641,8 +641,8 @@
       "Info": "",
       "Name": "uv",
       "Source": "main",
-      "Updated": "2026-11-26T18:25:53.8907388-08:00",
-      "Version": "0.13.10"
+      "Updated": "2026-12-11T20:23:31.0109239-08:00",
+      "Version": "0.13.14"
     },
     {
       "Info": "",
@@ -719,31 +719,31 @@
       "Manifests": 1742,
       "Name": "main",
       "Source": "https://github.com/ScoopInstaller/Main",
-      "Updated": "2026-12-09T20:31:12-08:00"
+      "Updated": "2026-12-11T16:49:44-08:00"
     },
     {
       "Manifests": 2482,
       "Name": "extras",
       "Source": "https://github.com/ScoopInstaller/Extras",
-      "Updated": "2026-12-09T20:30:27-08:00"
+      "Updated": "2026-12-11T16:49:08-08:00"
     },
     {
       "Manifests": 76,
       "Name": "sysinternals",
       "Source": "https://github.com/niheaven/scoop-sysinternals",
-      "Updated": "2026-12-09T19:38:17-08:00"
+      "Updated": "2026-12-11T17:38:49-08:00"
     },
     {
       "Manifests": 135,
       "Name": "nonportable",
       "Source": "https://github.com/ScoopInstaller/Nonportable",
-      "Updated": "2026-12-09T10:03:06-08:00"
+      "Updated": "2026-12-11T17:39:22-08:00"
     },
     {
       "Manifests": 338,
       "Name": "java",
       "Source": "https://github.com/ScoopInstaller/Java",
-      "Updated": "2026-12-09T19:04:34-08:00"
+      "Updated": "2026-12-11T02:17:02-08:00"
     }
   ]
 }
