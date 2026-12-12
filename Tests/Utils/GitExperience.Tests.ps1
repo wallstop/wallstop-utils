@@ -285,7 +285,17 @@ Describe 'Git experience installation' {
     }
     It 'rolls back when publication fails midway' {
         $before = Get-GitExperienceFile $env:GIT_CONFIG_GLOBAL
-        Mock Write-GitExperienceFile { throw 'injected publication failure' } -ParameterFilter { $Path -eq $env:GIT_CONFIG_GLOBAL }
+        # Delegate every non-global write to the real implementation and throw
+        # only on the global publication write. A -ParameterFilter-only mock
+        # relied on Pester 5 fallthrough for candidate/journal writes; Pester 6
+        # instead throws 'No mock matched' for filtered-out calls, which broke
+        # this test on main (Script Quality pwsh7 lane) without any production
+        # change.
+        $script:realWriteGitExperienceFile = ${function:Write-GitExperienceFile}
+        Mock Write-GitExperienceFile {
+            if ($Path -eq $env:GIT_CONFIG_GLOBAL) { throw 'injected publication failure' }
+            & $script:realWriteGitExperienceFile -Path $Path -Base64 $Base64 -PreserveExistingMode:$PreserveExistingMode -VerifyOriginal:$VerifyOriginal -Original $Original
+        }
         { Invoke-GitExperience -Action Apply -StateDirectory $script:stateDir } | Should -Throw '*injected publication failure*'
         Get-GitExperienceFile $env:GIT_CONFIG_GLOBAL | Should -BeExactly $before
         Test-Path -LiteralPath (Join-Path $script:stateDir 'profile.gitconfig') | Should -BeFalse
