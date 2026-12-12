@@ -1648,7 +1648,7 @@ Describe "CI scope expansion" {
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*timeout-minutes:\s+10'
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*\$winPs51TestPaths\s*=\s*@\([\s\S]*WindowsPowerShell51RuntimeSmoke\.Tests\.ps1[\s\S]*CompatibilityHelpers\.Tests\.ps1[\s\S]*CompatibilityConventions\.Tests\.ps1[\s\S]*Install-PowerShellQualityModules\.Tests\.ps1[\s\S]*Get-UnresolvedPRComments\.Tests\.ps1'
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-TestPath\s+\$winPs51TestPaths[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-winps51\.xml"'
-        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*timeout-minutes:\s+10'
+        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*timeout-minutes:\s+20'
         $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-pwsh7\.xml"'
         $workflow | Should -Match 'Windows PowerShell 5\.1 Pester duration: \$elapsedSeconds seconds'
         $workflow | Should -Match 'PowerShell 7\+ Pester duration: \$elapsedSeconds seconds'
@@ -5061,6 +5061,37 @@ Describe "SHA-pinned dependency conventions" {
         $autoMerge | Should -Match '(?m)^\s*pull-requests:\s*write\s*$' -Because 'Enabling auto-merge requires pull-requests: write.'
         $autoMerge | Should -Not -Match 'actions/checkout' -Because 'The auto-merge workflow runs in the pull_request_target base context and must never check out or execute PR-head code.'
         $autoMerge | Should -Match '\$PR_URL' -Because 'The PR URL must reach the shell via an environment variable, not direct template interpolation into the run script.'
+    }
+}
+
+Describe "Windows runner-loss resilience conventions" {
+    It "bounds the Windows Pester jobs with job-level timeouts" {
+        $workflow = Get-Content -Path $script:crossLanguageWorkflowPath -Raw
+
+        $workflow | Should -Match 'powershell-tests-winps51:\s*\r?\n\s+name:\s+[^\r\n]+\r?\n\s+runs-on:\s+windows-latest\r?\n\s+timeout-minutes:\s+15' -Because (
+            'WinPS51 job must carry a 15-minute job-level timeout as the backstop above its 10-minute Pester step timeout.'
+        )
+        $workflow | Should -Match 'powershell-tests-pwsh7:\s*\r?\n\s+name:\s+[^\r\n]+\r?\n\s+runs-on:\s+windows-latest\r?\n\s+timeout-minutes:\s+30' -Because (
+            'pwsh7 job must carry a 30-minute job-level timeout as the backstop above its 20-minute Pester step timeout.'
+        )
+    }
+
+    It "auto-reruns failed Script Quality jobs once only on the runner-loss signature" {
+        $rerunWorkflowPath = Join-Path -Path $script:repoRoot -ChildPath '.github/workflows/script-quality-rerun.yml'
+        Test-Path -Path $rerunWorkflowPath -PathType Leaf | Should -BeTrue -Because (
+            'Windows runner-loss failures (hosted runner lost communication) cannot self-recover in-job; a workflow_run-triggered single rerun is the durable mitigation.'
+        )
+        $rerunWorkflow = (Get-Content -Path $rerunWorkflowPath -Raw) -replace "`r", ''
+
+        $rerunWorkflow | Should -Match 'workflow_run' -Because 'The rerun must be triggered by completion of the Script Quality workflow.'
+        $rerunWorkflow | Should -Match 'workflows:\s*\["Script Quality"\]' -Because 'Only Script Quality failures may trigger the rerun.'
+        $rerunWorkflow | Should -Match "workflow_run\.conclusion\s*==\s*'failure'.*workflow_run\.run_attempt\s*==\s*1" -Because 'The rerun must be single-shot: first-attempt failures only, so a genuinely failing or re-failing run is left red.'
+        $rerunWorkflow | Should -Match 'lost communication' -Because 'The rerun gate must require the runner-loss signature (lost-communication annotation or abnormal >25m Windows Pester job duration), not any failure.'
+        $rerunWorkflow | Should -Match 'push\|pull_request' -Because 'Scheduled/manual runs must not be auto-rerun; only push and pull_request failures qualify.'
+        $rerunWorkflow | Should -Match 'gh run rerun "\$RUN_ID" --failed' -Because 'Recovery must rerun only the failed jobs of the affected run.'
+        $rerunWorkflow | Should -Match '(?m)^\s*actions:\s*write\s*$' -Because '`gh run rerun` requires actions: write.'
+        $rerunWorkflow | Should -Not -Match 'actions/checkout' -Because 'The rerun workflow runs in the workflow_run default-branch context and must never check out or execute untrusted PR-head code.'
+        $rerunWorkflow | Should -Not -Match '(?m)^\s*uses:' -Because 'The rerun workflow must stay action-free (gh CLI only) so its own supply chain cannot drift.'
     }
 }
 
