@@ -72,6 +72,13 @@ When a new dependency manifest appears (for example `package.json`, `pyproject.t
 4. Update relevant `.llm` documentation/skills if behavior or scope changed.
 5. Run index and harness checks.
 
+## Zero-Touch Auto-Merge Maintenance
+
+1. Do not assume Dependabot PR branches rebase themselves onto a moved base (see rule 10 in `.llm/context.md` for the non-strict rationale): if a PR conflicts or goes red on a stale base, rebase manually and force-push with lease (`git push --force-with-lease`), or comment `@dependabot rebase` and wait for Dependabot's push; then re-check the PR's checks and merge state.
+2. `.github/workflows/dependabot-auto-merge.yml` triggers on `opened`/`synchronize`/`reopened` but its job is actor-gated to `dependabot[bot]`, so a human `synchronize` push runs the workflow with the job skipped and does not (re-)enable auto-merge — notably for PRs opened before the workflow landed. After a manual human push, verify auto-merge is enabled on the PR; if it is not, enable it explicitly: `gh pr merge --auto --squash <pr-url>`. A `@dependabot rebase` push is Dependabot-authored and satisfies the gate. Either way, merge waits on the required `Validation summary` check.
+3. When resolving a conflict against the SHA-pinned base, keep the base's pinned shape per ecosystem (rule 10 in `.llm/context.md`: actions/pre-commit `rev:` full SHA plus `# vX.Y.Z` comment; pip `--hash=sha256:` closure; npm lockfile `sha512` integrity; devcontainer lock digest with the feature tag unchanged) and transplant only the bumped version/SHA/hashes from the Dependabot diff. Verify the resulting diff is limited to the bumped lines; for pip, compare the resolved `name==version` set before and after and investigate any addition/removal instead of assuming the closure is unchanged.
+4. The default-branch ruleset (currently 15797957) is GitHub-side state, not in this repository: before changing it, read it back with `gh api repos/wallstop/wallstop-utils/rulesets/15797957`, then `PUT` the full read-back payload with only the intended change — preserving the existing rules (`deletion`, `non_fast_forward`, `copilot_code_review`). The required check is `Validation summary` with the `integration_id` from the read-back (currently 15368, GitHub Actions) and `strict_required_status_checks_policy: false`; read the integration id from the response, do not rely on memory.
+
 ## Validation Workflow
 
 1. `pwsh -NoLogo -NoProfile -File Scripts/Utils/Quality/Update-LlmSkillsIndex.ps1`
