@@ -452,6 +452,14 @@ BeforeDiscovery { $script:ready = $true }
         $violations = New-Object System.Collections.Generic.List[string]
 
         foreach ($testFile in $testFiles) {
+            # Prefilter: detecting a FunctionDefinitionAst assignment requires the
+            # literal type name in the file text, so files without it are skipped
+            # before parsing (semantics identical, avoids most full-file parses).
+            $testContent = [System.IO.File]::ReadAllText($testFile.FullName, [System.Text.Encoding]::UTF8)
+            if ($testContent -notmatch 'FunctionDefinitionAst') {
+                continue
+            }
+
             $tokens = $null
             $parseErrors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($testFile.FullName, [ref]$tokens, [ref]$parseErrors)
@@ -593,6 +601,11 @@ Describe "Scope safety conventions" {
                 continue
             }
 
+            # Precompute function extents once: the FindAll predicates below run
+            # per node, and a Where-Object pipeline per node dominated this test.
+            $functionStarts = @($functions | ForEach-Object { $_.Extent.StartOffset })
+            $functionEnds = @($functions | ForEach-Object { $_.Extent.EndOffset })
+
             $topLevelParamNames = @()
             if ($null -ne $ast.ParamBlock) {
                 foreach ($topParam in $ast.ParamBlock.Parameters) {
@@ -611,9 +624,13 @@ Describe "Scope safety conventions" {
                             return $false
                         }
 
-                        $isInsideFunction = @($functions | Where-Object {
-                                $node.Extent.StartOffset -ge $_.Extent.StartOffset -and $node.Extent.EndOffset -le $_.Extent.EndOffset
-                            }).Count -gt 0
+                        $isInsideFunction = $false
+                        for ($functionIndex = 0; $functionIndex -lt $functionStarts.Count; $functionIndex++) {
+                            if ($node.Extent.StartOffset -ge $functionStarts[$functionIndex] -and $node.Extent.EndOffset -le $functionEnds[$functionIndex]) {
+                                $isInsideFunction = $true
+                                break
+                            }
+                        }
 
                         return -not $isInsideFunction
                     }, $true))
@@ -634,9 +651,13 @@ Describe "Scope safety conventions" {
                             return $false
                         }
 
-                        $isInsideFunction = @($functions | Where-Object {
-                                $node.Extent.StartOffset -ge $_.Extent.StartOffset -and $node.Extent.EndOffset -le $_.Extent.EndOffset
-                            }).Count -gt 0
+                        $isInsideFunction = $false
+                        for ($functionIndex = 0; $functionIndex -lt $functionStarts.Count; $functionIndex++) {
+                            if ($node.Extent.StartOffset -ge $functionStarts[$functionIndex] -and $node.Extent.EndOffset -le $functionEnds[$functionIndex]) {
+                                $isInsideFunction = $true
+                                break
+                            }
+                        }
 
                         return -not $isInsideFunction
                     }, $true))
@@ -5527,6 +5548,16 @@ Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "PATH" -Value
         foreach ($scriptFile in $scriptFiles) {
             $relativePath = (Get-RelativePathCompat -BasePath $script:repoRoot -TargetPath $scriptFile.FullName) -replace '[\\/]+', '/'
             if ($excludedRelativePaths.Contains($relativePath)) {
+                continue
+            }
+
+            # Prefilter: a ProcessStartInfo creation or typed parameter requires
+            # the literal type name in the file text, so files without it cannot
+            # declare ProcessStartInfo variables and are skipped before parsing.
+            # This keeps the detector semantics identical while avoiding full
+            # AST parses of the ~90% of scripts that never mention the type.
+            $scriptContent = [System.IO.File]::ReadAllText($scriptFile.FullName, [System.Text.Encoding]::UTF8)
+            if ($scriptContent -notmatch 'ProcessStartInfo') {
                 continue
             }
 
