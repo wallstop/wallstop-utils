@@ -43,8 +43,10 @@ silent unless noted; stop at the first success and never print or log the secret
 
 Fresh devcontainers carry no GitHub API credential: no `GH_TOKEN`/`GITHUB_TOKEN`, no agent
 cache file, no `gh` auth, and no VS Code-reachable token store. Only SSH push authentication
-works, so commits/pushes succeed while PR/issue/Actions operations fail until a ladder step
-succeeds. Concretely: ladder steps 1-2 return empty; step 3 (VS Code connector) hangs until
+works when an SSH key is present, so commits/pushes succeed while PR/issue/Actions operations
+fail until a ladder step succeeds; if no SSH key is present but `gh` is already authenticated,
+`gh auth setup-git` plus switching `origin` to the HTTPS remote restores push (`setup-git`
+alone does not authenticate `gh`). Concretely: ladder steps 1-2 return empty; step 3 (VS Code connector) hangs until
 its timeout — treat as unavailable and re-probe after operator activity. Installing `gh` is
 unauthenticated, but every `gh` API command requires login; for credential-free read-only
 triage on this public repository use plain `curl https://api.github.com/...` (unauthenticated
