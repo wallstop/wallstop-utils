@@ -614,7 +614,7 @@ function Invoke-PreCommitGovernanceValidation {
     if ($governanceTargets -contains "requirements.txt") {
         $requirementsPath = Join-Path -Path $RepoRoot -ChildPath "requirements.txt"
         $requirements = (Get-Content -LiteralPath $requirementsPath -Raw) -replace "`r", ''
-        if ($requirements -notmatch '(?m)^pre-commit==\d+(?:\.\d+){1,3}$') {
+        if ($requirements -notmatch '(?m)^pre-commit==\d+(?:\.\d+){1,3}\s*\\?\s*$') {
             throw "E_PRECOMMIT_GOVERNANCE_REQUIREMENTS_PIN: requirements.txt must pin pre-commit with an exact 'pre-commit==x.y.z' requirement."
         }
     }

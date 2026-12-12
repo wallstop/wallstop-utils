@@ -1560,7 +1560,7 @@ Describe "CI scope expansion" {
         }
         @{
             Name    = "workflow uploads only GitHub XML result artifact"
-            Pattern = 'Upload Pester test results[\s\S]*if:\s+always\(\)[\s\S]*actions/upload-artifact@v(?:6|7)\.\d+\.\d+[\s\S]*testresults-github\.xml'
+            Pattern = 'Upload Pester test results[\s\S]*if:\s+always\(\)[\s\S]*actions/upload-artifact@[0-9a-f]{40}\s+#\s+v(?:6|7)\.\d+\.\d+[\s\S]*testresults-github\.xml'
         }
     ) {
         param($Name, $Pattern)
@@ -1796,7 +1796,7 @@ Describe "Cross-language quality platform conventions" {
         $preCommitConfig | Should -Not -Match 'repo:\s+https://github\.com/JohnnyMorganz/StyLua'
         $preCommitConfig | Should -Not -Match 'repo:\s+https://github\.com/rhysd/actionlint'
         $preCommitConfig | Should -Not -Match 'mirrors-prettier|prettier-yaml'
-        $preCommitConfig | Should -Match 'rev:\s+v\d+\.\d+\.\d+'
+        $preCommitConfig | Should -Match 'rev:\s+[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
 
         $preCommitConfig | Should -Match 'id:\s+check-json'
         $preCommitConfig | Should -Match 'id:\s+check-yaml'
@@ -1866,7 +1866,7 @@ Describe "Cross-language quality platform conventions" {
         $recoveryScript = Get-Content -Path (Join-Path -Path $script:repoRoot -ChildPath 'Scripts/Utils/Quality/Invoke-PreCommitWithRecovery.ps1') -Raw
         $cliHelper = Get-Content -Path (Join-Path -Path $script:repoRoot -ChildPath 'Scripts/Utils/Common/PreCommitCliHelpers.ps1') -Raw
 
-        $requirements | Should -Match '(?m)^pre-commit==\d+(?:\.\d+){1,3}$'
+        $requirements | Should -Match '(?m)^pre-commit==\d+(?:\.\d+){1,3}\s*\\?\s*$'
         $cliHelper | Should -Match 'Get-RequiredPreCommitVersion'
         $cliHelper | Should -Match 'E_VALIDATION_PRECOMMIT_VERSION_MISMATCH'
         $cliHelper | Should -Match 'precommit-cli-tools\.json'
@@ -2659,9 +2659,9 @@ Describe "Cross-language quality platform conventions" {
         $workflow | Should -Match 'Invoke-MacOSLanguageChecks\.sh'
         $workflow | Should -Match 'Assert-CleanGitTree\.ps1'
 
-        $workflow | Should -Match 'uses:\s+actions/checkout@v\d+\.\d+\.\d+'
-        $workflow | Should -Match 'uses:\s+actions/setup-python@v\d+\.\d+\.\d+'
-        $workflow | Should -Match 'uses:\s+actions/cache@v\d+\.\d+\.\d+'
+        $workflow | Should -Match 'uses:\s+actions/checkout@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
+        $workflow | Should -Match 'uses:\s+actions/setup-python@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
+        $workflow | Should -Match 'uses:\s+actions/cache@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
         $workflow | Should -Match "hashFiles\('\.pre-commit-config\.yaml', 'requirements\.txt'\)"
         $workflow | Should -Match 'python -m pip install --requirement requirements\.txt'
         $workflow | Should -Not -Match 'python -m pip install --upgrade pip pre-commit'
@@ -2693,16 +2693,16 @@ Describe "Cross-language quality platform conventions" {
         $workflow | Should -Not -Match 'Join-Path\s+-Path\s+\$PWD\s+-ChildPath\s+"\.tools/autohotkey"'
     }
 
-    It "keeps Node24-ready pinned action versions in quality workflows" {
+    It "keeps Node24-ready SHA-pinned action versions in quality workflows" {
         $crossLanguageWorkflow = Get-Content -Path $script:crossLanguageWorkflowPath -Raw
         $powerShellWorkflow = Get-Content -Path $script:workflowPath -Raw
 
-        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/checkout@v\d+\.\d+\.\d+'
-        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/setup-python@v\d+\.\d+\.\d+'
-        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/cache@v\d+\.\d+\.\d+'
-        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/upload-artifact@v(?:6|7)\.\d+\.\d+'
-        $powerShellWorkflow | Should -Match 'uses:\s+actions/checkout@v\d+\.\d+\.\d+'
-        $powerShellWorkflow | Should -Match 'uses:\s+actions/upload-artifact@v(?:6|7)\.\d+\.\d+'
+        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/checkout@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
+        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/setup-python@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
+        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/cache@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
+        $crossLanguageWorkflow | Should -Match 'uses:\s+actions/upload-artifact@[0-9a-f]{40}\s+#\s+v(?:6|7)\.\d+\.\d+'
+        $powerShellWorkflow | Should -Match 'uses:\s+actions/checkout@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+'
+        $powerShellWorkflow | Should -Match 'uses:\s+actions/upload-artifact@[0-9a-f]{40}\s+#\s+v(?:6|7)\.\d+\.\d+'
     }
 
     It "keeps targeted Windows helper script contract for changed-file validation" {
@@ -4994,6 +4994,73 @@ Describe "Dependabot update automation conventions" {
         # Policy assumption: updates target the repository default branch.
         # If multi-branch release flows are introduced, this policy test should be updated.
         $content | Should -Not -Match '(?m)^\s*target-branch:\s*'
+    }
+}
+
+Describe "SHA-pinned dependency conventions" {
+    It "pins every GitHub Actions uses reference to a full commit SHA with a version comment" {
+        $workflowFiles = @(Get-ChildItem -Path (Join-Path -Path $script:repoRoot -ChildPath '.github/workflows') -Filter '*.yml' -File -Recurse -ErrorAction Stop)
+        $workflowFiles.Count | Should -BeGreaterThan 0 -Because 'Expected at least one GitHub workflow file in .github/workflows.'
+
+        foreach ($workflowFile in $workflowFiles) {
+            $normalized = (Get-Content -Path $workflowFile.FullName -Raw) -replace "`r", ''
+            $usesLines = @([System.Text.RegularExpressions.Regex]::Matches($normalized, '(?m)^.*uses:\s*\S+.*$') | ForEach-Object { $_.Value.Trim() })
+            foreach ($usesLine in $usesLines) {
+                $usesLine | Should -Match 'uses:\s+\S+@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+\s*$' -Because "$($workflowFile.Name) must pin '$usesLine' to a full commit SHA with a trailing '# vX.Y.Z' version comment so Dependabot can update both."
+            }
+            $normalized | Should -Not -Match 'uses:\s+\S+@(v\d|main|master|latest)\b' -Because "$($workflowFile.Name) must not reference actions by mutable tag or branch."
+        }
+    }
+
+    It "pins remote pre-commit hook revisions to a full commit SHA with a version comment" {
+        $preCommitConfig = (Get-Content -Path $script:preCommitConfigPath -Raw) -replace "`r", ''
+
+        $preCommitConfig | Should -Match '(?m)^\s*rev:\s+[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+\s*$' -Because 'Remote pre-commit hook repos must be pinned by commit SHA (with the release tag in a comment) so Dependabot can update both.'
+        $preCommitConfig | Should -Not -Match '(?m)^\s*rev:\s+v\d' -Because 'Mutable semver tag revisions must not return; pin rev to a commit SHA instead.'
+    }
+
+    It "hash-pins every pip requirement declaration" {
+        foreach ($requirementsName in @('requirements.txt', 'requirements-git-experience.txt')) {
+            $requirementsPath = Join-Path -Path $script:repoRoot -ChildPath $requirementsName
+            $requirements = (Get-Content -Path $requirementsPath -Raw) -replace "`r", ''
+
+            ([System.Text.RegularExpressions.Regex]::Matches($requirements, '--hash=sha256:[0-9a-f]{64}')).Count | Should -BeGreaterThan 0 -Because "$requirementsName must carry sha256 hashes for its pinned artifacts."
+            $requirements | Should -Not -Match '(?m)^[A-Za-z0-9_.-]+==[^\s\\]+$' -Because "$requirementsName must not declare a bare 'name==version' line without --hash continuations; every declaration must be hash-pinned."
+        }
+    }
+
+    It "keeps the devcontainer image and feature lock digest-pinned" {
+        $devcontainerPath = Join-Path -Path $script:repoRoot -ChildPath '.devcontainer/devcontainer.json'
+        $devcontainer = (Get-Content -Path $devcontainerPath -Raw) -replace "`r", ''
+        $lockPath = Join-Path -Path $script:repoRoot -ChildPath '.devcontainer/devcontainer-lock.json'
+        $lock = (Get-Content -Path $lockPath -Raw) -replace "`r", ''
+
+        $devcontainer | Should -Match '"image":\s*"[^"]+@sha256:[0-9a-f]{64}"' -Because 'The devcontainer base image must be pinned by sha256 digest, not a mutable tag.'
+        $lock | Should -Match '"integrity":\s*"sha256:[0-9a-f]{64}"' -Because 'The devcontainer feature lock must pin the resolved feature by sha256 integrity hash.'
+        $lock | Should -Match '"resolved":\s*"[^"]+@sha256:[0-9a-f]{64}"' -Because 'The devcontainer feature lock must record the sha256-resolved feature reference.'
+    }
+
+    It "keeps npm resolution integrity-hashed in the lockfile" {
+        $lockPath = Join-Path -Path $script:repoRoot -ChildPath 'Extensions/WallstopPrComments/package-lock.json'
+        $lock = (Get-Content -Path $lockPath -Raw) -replace "`r", ''
+
+        $lock | Should -Match '"integrity":\s*"sha512-[A-Za-z0-9+/=]+"' -Because 'npm resolved artifacts must carry sha512 integrity hashes in package-lock.json.'
+    }
+
+    It "enables squash auto-merge for Dependabot PRs without executing PR-head code" {
+        $autoMergePath = Join-Path -Path $script:repoRoot -ChildPath '.github/workflows/dependabot-auto-merge.yml'
+        Test-Path -Path $autoMergePath -PathType Leaf | Should -BeTrue -Because (
+            'Zero-touch Dependabot updates require a workflow that enables auto-merge on Dependabot PRs.'
+        )
+        $autoMerge = (Get-Content -Path $autoMergePath -Raw) -replace "`r", ''
+
+        $autoMerge | Should -Match 'pull_request_target' -Because 'Dependabot pull_request workflows run with a read-only token that cannot enable auto-merge; pull_request_target provides the required write token.'
+        $autoMerge | Should -Match "github\.actor\s*==\s*'dependabot\[bot\]'" -Because 'Auto-merge must only be enabled for Dependabot-authored PRs.'
+        $autoMerge | Should -Match 'gh pr merge --auto --squash' -Because 'Dependabot PRs must auto-merge (squash) once required checks pass.'
+        $autoMerge | Should -Match '(?m)^\s*contents:\s*write\s*$' -Because 'Enabling auto-merge requires contents: write.'
+        $autoMerge | Should -Match '(?m)^\s*pull-requests:\s*write\s*$' -Because 'Enabling auto-merge requires pull-requests: write.'
+        $autoMerge | Should -Not -Match 'actions/checkout' -Because 'The auto-merge workflow runs in the pull_request_target base context and must never check out or execute PR-head code.'
+        $autoMerge | Should -Match '\$PR_URL' -Because 'The PR URL must reach the shell via an environment variable, not direct template interpolation into the run script.'
     }
 }
 
