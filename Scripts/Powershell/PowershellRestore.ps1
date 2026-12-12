@@ -25,14 +25,28 @@ try {
         Get-ChildItem -LiteralPath $settingsDir -Filter "*$profileLeafName" -File -ErrorAction SilentlyContinue |
             Sort-Object Name -CaseSensitive
     )
-    if ($candidateBackups.Count -eq 0) {
+
+    # The CurrentUserAllHosts profile (profile.ps1 leaf) is backed up under
+    # its own name (CurrentUserAllHosts_profile.ps1) and must restore from
+    # that backup. The Microsoft leaf filter above cannot see it, so without
+    # this discovery the AllHosts target silently received the full
+    # CurrentUserCurrentHost profile and every shell paid for the same
+    # interactive setup twice (AllHosts load + CurrentHost load).
+    $allHostsLeafName = 'profile.ps1'
+    $allHostsCandidateBackups = @(
+        Get-ChildItem -LiteralPath $settingsDir -Filter "*$allHostsLeafName" -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ieq $allHostsLeafName -or $_.Name -ieq "CurrentUserAllHosts_$allHostsLeafName" } |
+            Sort-Object Name -CaseSensitive
+    )
+
+    if ($candidateBackups.Count -eq 0 -and $allHostsCandidateBackups.Count -eq 0) {
         Write-Error "E_POWERSHELL_RESTORE_SOURCE_MISSING: PowerShell settings backup not found in '$settingsDir'."
         exit 1
     }
 
     $prefixedBackups = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($candidate in $candidateBackups) {
-        if ($candidate.Name -match '^(?<profileName>[^_]+)_(?<leafName>.+)$' -and $Matches['leafName'] -ieq $profileLeafName) {
+    foreach ($candidate in @($candidateBackups) + @($allHostsCandidateBackups)) {
+        if ($candidate.Name -match '^(?<profileName>[^_]+)_(?<leafName>.+)$' -and ($Matches['leafName'] -ieq $profileLeafName -or $Matches['leafName'] -ieq $allHostsLeafName)) {
             if (-not $prefixedBackups.ContainsKey($Matches['profileName'])) {
                 $prefixedBackups[$Matches['profileName']] = $candidate.FullName
             }
@@ -40,18 +54,25 @@ try {
     }
 
     $canonicalBackup = @($candidateBackups | Where-Object { $_.Name -ieq $profileLeafName } | Select-Object -First 1)
-    $fallbackBackupPath = $candidateBackups[0].FullName
+    $allHostsCanonicalBackup = @($allHostsCandidateBackups | Where-Object { $_.Name -ieq $allHostsLeafName } | Select-Object -First 1)
+    if ($candidateBackups.Count -gt 0) {
+        $fallbackBackupPath = $candidateBackups[0].FullName
+    }
+    else {
+        $fallbackBackupPath = $allHostsCandidateBackups[0].FullName
+    }
     if (-not (Test-Path -LiteralPath $fallbackBackupPath -PathType Leaf)) {
         Write-Error "E_POWERSHELL_RESTORE_FALLBACK_SOURCE_INVALID: Computed fallback source does not exist at '$fallbackBackupPath'."
         exit 1
     }
 
     Write-Verbose (
-        "PowerShell restore source diagnostics: settingsDir='{0}'; candidateCount={1}; candidates='{2}'; hasCanonical={3}" -f
+        "PowerShell restore source diagnostics: settingsDir='{0}'; candidateCount={1}; candidates='{2}'; hasCanonical={3}; allHostsCandidates='{4}'" -f
         $settingsDir,
         $candidateBackups.Count,
         (($candidateBackups | ForEach-Object { $_.Name }) -join ', '),
-        ($canonicalBackup.Count -gt 0)
+        ($canonicalBackup.Count -gt 0),
+        (($allHostsCandidateBackups | ForEach-Object { $_.Name }) -join ', ')
     )
 
     function Get-PreferredBackupForProfileName {
@@ -136,7 +157,15 @@ try {
 
     $profilesRestored = 0
     foreach ($target in $profileTargets) {
-        $sourcePath = Get-PreferredBackupForProfileName -profileName $target.Name -fallbackProfileNames $target.FallbackList -profileBackups $prefixedBackups -canonicalSource $canonicalBackup -defaultBackup $fallbackBackupPath
+        # The AllHosts target's canonical fallback is the AllHosts snapshot
+        # (profile.ps1), not the CurrentHost canonical
+        # Microsoft.PowerShell_profile.ps1; the CurrentHost profile already
+        # owns interactive setup and copying it here would run it twice.
+        # Its own prefixed backup (CurrentUserAllHosts_profile.ps1) is
+        # preferred over every fallback, so the minimal AllHosts profile
+        # from backup is what lands in the AllHosts slot.
+        $targetCanonicalSource = if ($target.Name -eq 'CurrentUserAllHosts') { $allHostsCanonicalBackup } else { $canonicalBackup }
+        $sourcePath = Get-PreferredBackupForProfileName -profileName $target.Name -fallbackProfileNames $target.FallbackList -profileBackups $prefixedBackups -canonicalSource $targetCanonicalSource -defaultBackup $fallbackBackupPath
 
         Write-Verbose ("PowerShell restore target diagnostics: targetProfile='{0}'; destinationPath='{1}'; sourcePath='{2}'" -f $target.Name, $target.Path, $sourcePath)
 

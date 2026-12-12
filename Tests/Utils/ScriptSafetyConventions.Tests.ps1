@@ -3768,6 +3768,10 @@ Describe "Restore script safety conventions" {
 
         $powershellRestore | Should -Match 'Test-Path\s+-LiteralPath\s+\$settingsDir\s+-PathType\s+Container'
         $powershellRestore | Should -Match 'Get-ChildItem\s+-LiteralPath\s+\$settingsDir\s+-Filter\s+"\*\$profileLeafName"\s+-File'
+        $powershellRestore | Should -Match '\$allHostsLeafName\s*=\s*''profile\.ps1''' -Because 'The AllHosts backup (CurrentUserAllHosts_profile.ps1) uses the profile.ps1 leaf, invisible to the Microsoft leaf filter.'
+        $powershellRestore | Should -Match 'Get-ChildItem\s+-LiteralPath\s+\$settingsDir\s+-Filter\s+"\*\$allHostsLeafName"\s+-File' -Because 'Restore must discover the AllHosts backup instead of falling back to the CurrentHost profile for the AllHosts target (which ran interactive setup twice per startup).'
+        $powershellRestore | Should -Match '\$allHostsCanonicalBackup' -Because 'The AllHosts target canonical fallback must be the AllHosts snapshot, not the CurrentHost canonical profile.'
+        $powershellRestore | Should -Match '\$target\.Name\s+-eq\s+''CurrentUserAllHosts''\)\s*\{\s*\$allHostsCanonicalBackup\s*\}' -Because 'Only the AllHosts target may select the AllHosts canonical snapshot.'
         $powershellRestore | Should -Match 'Sort-Object\s+Name\s+-CaseSensitive'
         $powershellRestore | Should -Match 'Get-PreferredBackupForProfileName'
         $powershellRestore | Should -Match 'Write-Error\s+"E_POWERSHELL_RESTORE_SOURCE_MISSING:'

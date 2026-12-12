@@ -194,3 +194,40 @@ Describe "PowerShell profile startup behavior in a redirected host" {
         }
     }
 }
+
+Describe "PowerShell profile restore source selection" {
+    It "restores the AllHosts backup into the AllHosts slot and the full profile into CurrentUserCurrentHost" {
+        if (Test-IsWindowsPlatform) {
+            Set-ItResult -Skipped -Because "Sandboxing HOME only drives pwsh profile paths on Linux/macOS; on Windows the restore targets live under Documents, which this test must not touch."
+            return
+        }
+        if ([string]::IsNullOrWhiteSpace($script:pwshPath) -or -not (Test-Path -LiteralPath $script:pwshPath -PathType Leaf)) {
+            Set-ItResult -Skipped -Because "No pwsh/powershell executable is available for profile restore validation."
+            return
+        }
+
+        $tempHome = Join-Path -Path $script:probeRoot -ChildPath "home"
+        [System.IO.Directory]::CreateDirectory($tempHome) | Out-Null
+        $restoreScriptPath = Join-Path -Path $script:repoRoot -ChildPath "Scripts/Powershell/PowershellRestore.ps1"
+        $originalHome = $env:HOME
+        try {
+            $env:HOME = $tempHome
+            $output = @(& $script:pwshPath -NoLogo -NoProfile -NonInteractive -File $restoreScriptPath 2>&1)
+            $LASTEXITCODE | Should -Be 0 -Because "Restore into a sandboxed HOME must succeed. Output: $($output -join '; ')"
+        }
+        finally {
+            $env:HOME = $originalHome
+        }
+
+        $powershellConfigDir = Join-Path -Path (Join-Path -Path $tempHome -ChildPath ".config") -ChildPath "powershell"
+        $allHostsTargetPath = Join-Path -Path $powershellConfigDir -ChildPath "profile.ps1"
+        $currentHostTargetPath = Join-Path -Path $powershellConfigDir -ChildPath "Microsoft.PowerShell_profile.ps1"
+
+        $allHostsContent = [System.IO.File]::ReadAllText($allHostsTargetPath, [System.Text.Encoding]::UTF8) -replace "`r", ''
+        $allHostsContent | Should -Match 'function\s+go\b' -Because "The AllHosts slot must receive the AllHosts backup (the go launcher)."
+        $allHostsContent | Should -Not -Match '\bSet-PSReadLineOption\b' -Because "The AllHosts slot must not receive the full CurrentHost profile; that duplication ran interactive setup twice per startup."
+
+        $currentHostContent = [System.IO.File]::ReadAllText($currentHostTargetPath, [System.Text.Encoding]::UTF8) -replace "`r", ''
+        $currentHostContent | Should -Match 'wt-cwd-split' -Because "The CurrentUserCurrentHost slot must receive the full profile with Windows Terminal working-directory reporting."
+    }
+}
