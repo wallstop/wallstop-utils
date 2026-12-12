@@ -161,7 +161,12 @@ jobs:
       # Describe on Windows; the layout contracts still run everywhere.
       - name: Run AgentNotify bash suite
         shell: bash
-        run: bash Scripts/AgentNotify/tests/run.sh
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          command -v jq >/dev/null || { echo "::error::E_AGENT_NOTIFY_JQ_MISSING: jq is required by Scripts/AgentNotify/tests/run.sh."; exit 1; }
+          bash Scripts/AgentNotify/tests/run.sh 2>&1 | tee "$RUNNER_TEMP/agentnotify-run.log"
+          grep -Eq 'FAIL:[[:space:]]*0[[:space:]]*$' "$RUNNER_TEMP/agentnotify-run.log"
 
       - name: Security pattern checks
         shell: bash
@@ -903,7 +908,9 @@ jobs:
               "Tests/WindowsTerminal/Settings.Tests.ps1",
               "Tests/WinGet/WinGetUpdate.Tests.ps1"
             )
-            $pwsh7TestPaths = if ($env:PWSH7_SHARD -eq "1") { $shard1TestPaths } else { $shard2TestPaths }
+            if ($env:PWSH7_SHARD -eq "1") { $pwsh7TestPaths = $shard1TestPaths }
+            elseif ($env:PWSH7_SHARD -eq "2") { $pwsh7TestPaths = $shard2TestPaths }
+            else { throw "E_CI_PWSH7_SHARD_UNEXPECTED: PWSH7_SHARD='$($env:PWSH7_SHARD)'; expected '1' or '2'." }
             & $pesterGateScript -TestPath $pwsh7TestPaths -OutputVerbosity None -DiagnosticsPrefix "PS7+ Pester" -TestResultOutputPath "testresults-pwsh7-shard$($env:PWSH7_SHARD).xml"
           } finally {
             $elapsedSeconds = [int]([Math]::Round(((Get-Date) - $start).TotalSeconds, 0))

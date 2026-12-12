@@ -444,6 +444,12 @@ BeforeDiscovery { $script:ready = $true }
         $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]*bash Scripts/AgentNotify/tests/run\.sh' -Because (
             'The AgentNotify bash offline suite must execute in the Linux precommit lane (script-quality.yml) so the Windows pwsh7 lane does not pay its Git-Bash subprocess tax.'
         )
+        $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]*timeout-minutes:\s+10' -Because (
+            'The Linux AgentNotify step must be time-bounded; precommit-linux has no job timeout, so a hung run.sh would otherwise burn the 360m default.'
+        )
+        $workflow | Should -Match 'FAIL:\[\[:space:\]\]\*0' -Because (
+            'The Linux AgentNotify step must assert the FAIL: 0 summary line, preserving the Pester wrapper assertion it replaces.'
+        )
     }
 
     It "does not truncate FunctionDefinitionAst matches before exact-cardinality assertions" {
@@ -1698,6 +1704,8 @@ Describe "CI scope expansion" {
         $jobStart | Should -BeGreaterThan -1 -Because 'The pwsh7 job block must exist in script-quality.yml.'
         $jobEnd | Should -BeGreaterThan $jobStart -Because 'The pwsh7 job block must precede validation-summary.'
         $jobRegion = $workflow.Substring($jobStart, $jobEnd - $jobStart)
+        $jobRegion | Should -Match 'shard:\s*\[1,\s*2\]' -Because 'The pwsh7 matrix must define exactly shards 1 and 2; the step selection fails closed on any other value.'
+        $jobRegion | Should -Match 'fail-fast:\s*false' -Because 'Both shards must run to completion so one shard failure never hides the other shard result.'
 
         $shard1Start = $jobRegion.IndexOf('$shard1TestPaths')
         $shard2Start = $jobRegion.IndexOf('$shard2TestPaths')
@@ -1724,6 +1732,11 @@ Describe "CI scope expansion" {
                 }
         )
         $shardedFiles = @($shard1Files) + @($shard2Files)
+        $duplicateSharded = @($shardedFiles | Group-Object | Where-Object { $_.Count -gt 1 })
+        $duplicateNames = @($duplicateSharded | ForEach-Object { $_.Name }) -join ', '
+        $duplicateSharded.Count | Should -Be 0 -Because "No file may appear twice within or across shards. Duplicates: $duplicateNames"
+        $phantomFiles = @($shardedFiles | Where-Object { $diskFiles -notcontains $_ })
+        $phantomFiles.Count | Should -Be 0 -Because "Shard lists must not reference files absent from disk. Phantoms: $($phantomFiles -join ', ')"
         $excludedFiles = @($diskFiles | Where-Object { $shardedFiles -notcontains $_ } | Sort-Object)
         $excludedFiles | Should -Be @('Tests/Utils/GitExperience.Tests.ps1') -Because (
             'Shard union must equal every Tests/*.Tests.ps1 except GitExperience.Tests.ps1; any new exclusion must be justified here and proven covered elsewhere, and any new test file must be added to a shard.'
@@ -1736,6 +1749,9 @@ Describe "CI scope expansion" {
         )
         $gitExperienceWorkflow | Should -Match 'Invoke-PesterQualityGate\.ps1' -Because (
             'The git-experience workflow must actually execute its Pester tests through the shared gate.'
+        )
+        $gitExperienceWorkflow | Should -Match 'Scripts/Utils/Common/CompatibilityHelpers\.ps1' -Because (
+            'GitExperience.IO.ps1 dot-sources CompatibilityHelpers.ps1; the git-experience workflow must trigger on that transitive dependency so helper changes cannot silently lose their only Windows coverage.'
         )
     }
 
@@ -5148,11 +5164,11 @@ Describe "Windows runner-loss resilience conventions" {
     It "bounds the Windows Pester jobs with job-level timeouts" {
         $workflow = Get-Content -Path $script:crossLanguageWorkflowPath -Raw
 
-        $workflow | Should -Match 'powershell-tests-winps51:\s*\r?\n\s+name:\s+[^\r\n]+\r?\n\s+runs-on:\s+windows-latest\r?\n\s+timeout-minutes:\s+15' -Because (
+        $workflow | Should -Match 'powershell-tests-winps51:[\s\S]*?timeout-minutes:\s+15' -Because (
             'WinPS51 job must carry a 15-minute job-level timeout as the backstop above its 10-minute Pester step timeout.'
         )
-        $workflow | Should -Match 'powershell-tests-pwsh7:\s*\r?\n\s+name:\s+[^\r\n]+\r?\n\s+runs-on:\s+windows-latest\r?\n\s+timeout-minutes:\s+30' -Because (
-            'pwsh7 job must carry a 30-minute job-level timeout as the backstop above its 20-minute Pester step timeout.'
+        $workflow | Should -Match 'powershell-tests-pwsh7:[\s\S]*?timeout-minutes:\s+30' -Because (
+            'pwsh7 shard jobs must carry a 30-minute job-level timeout as the backstop above their 20-minute Pester step timeout.'
         )
     }
 
@@ -5168,6 +5184,9 @@ Describe "Windows runner-loss resilience conventions" {
         $rerunWorkflow | Should -Match "workflow_run\.conclusion\s*==\s*'failure'.*workflow_run\.run_attempt\s*==\s*1" -Because 'The rerun must be single-shot: first-attempt failures only, so a genuinely failing or re-failing run is left red.'
         $rerunWorkflow | Should -Match 'lost communication' -Because 'The rerun gate must require the runner-loss signature (lost-communication annotation or abnormal >25m Windows Pester job duration), not any failure.'
         $rerunWorkflow | Should -Match 'PowerShell tests \(PowerShell 7\+\) shard ' -Because 'The rerun gate must recognize the sharded pwsh7 job names (PowerShell tests (PowerShell 7+) shard N).'
+        $rerunWorkflow | Should -Match 'duration_threshold_minutes=12' -Because 'WinPS51 (15m job cap) must use a 12m duration threshold; the >25m pwsh7 threshold would be unreachable under its cap.'
+        $rerunWorkflow | Should -Match 'Windows PowerShell 5\.1' -Because 'The per-job duration threshold must special-case the WinPS51 job.'
+        $rerunWorkflow | Should -Match '2>/dev/null' -Because 'Annotation fetch failures must degrade to the duration signal instead of failing the rerun workflow.'
         $rerunWorkflow | Should -Match 'push\|pull_request' -Because 'Scheduled/manual runs must not be auto-rerun; only push and pull_request failures qualify.'
         $rerunWorkflow | Should -Match 'gh run rerun "\$RUN_ID" --failed' -Because 'Recovery must rerun only the failed jobs of the affected run.'
         $rerunWorkflow | Should -Match '(?m)^\s*actions:\s*write\s*$' -Because '`gh run rerun` requires actions: write.'
@@ -5576,8 +5595,9 @@ Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "PATH" -Value
             # Prefilter: a ProcessStartInfo creation or typed parameter requires
             # the literal type name in the file text, so files without it cannot
             # declare ProcessStartInfo variables and are skipped before parsing.
-            # This keeps the detector semantics identical while avoiding full
-            # AST parses of the ~90% of scripts that never mention the type.
+            # Detector semantics identical; the parse-error fail-fast below now
+            # applies only to candidate files (syntax errors elsewhere remain
+            # covered by the analyzer/format gates).
             $scriptContent = [System.IO.File]::ReadAllText($scriptFile.FullName, [System.Text.Encoding]::UTF8)
             if ($scriptContent -notmatch 'ProcessStartInfo') {
                 continue
