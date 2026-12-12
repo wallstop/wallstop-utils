@@ -56,7 +56,8 @@
     {
       "command": {
         "action": "splitPane",
-        "split": "down"
+        "split": "down",
+        "splitMode": "duplicate"
       },
       "id": "User.splitPane.D5151347"
     },
@@ -77,7 +78,8 @@
     {
       "command": {
         "action": "splitPane",
-        "split": "right"
+        "split": "right",
+        "splitMode": "duplicate"
       },
       "id": "User.splitPane.864CD510"
     },
