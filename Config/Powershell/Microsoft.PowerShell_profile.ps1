@@ -1,7 +1,53 @@
-Import-Module PSReadLine
-Set-PSReadLineOption -EditMode Windows
+# PowerShell 7+ profile (CurrentUserCurrentHost).
+#
+# Fast path: the interactive-only setup below (PSReadLine configuration and
+# the pshazz prompt) runs only in a real interactive console - never for
+# redirected or non-interactive hosts (scripts, CI, agent shells), where it
+# only adds startup latency - and at most once per session, even if this
+# content is also present in the CurrentUserAllHosts profile. The AllHosts
+# profile therefore intentionally contains no PSReadLine setup and only
+# session-independent definitions, so interactive setup runs exactly once,
+# here, after which the Windows Terminal working-directory reporting below
+# wraps whatever prompt pshazz installed.
+$wallstopInteractiveHost = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
+if ($wallstopInteractiveHost -and -not $global:__WallstopInteractiveProfileLoaded) {
+    $global:__WallstopInteractiveProfileLoaded = $true
 
-try { $null = gcm pshazz -ea stop; pshazz init } catch { }
+    # The console host normally loads PSReadLine itself for interactive
+    # sessions; only import it explicitly when that has not happened yet.
+    if (-not (Get-Module -Name PSReadLine -ErrorAction SilentlyContinue)) {
+        Import-Module PSReadLine -ErrorAction SilentlyContinue
+    }
+
+    # -PredictionSource/-PredictionViewStyle require PSReadLine 2.2+, which is absent from
+    # stock Windows PowerShell 5.1. Probe capability before invoking so old PSReadLine no-ops.
+    $setPSReadLineOption = Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue
+    $supportsVirtualTerminal = $false
+    try { $supportsVirtualTerminal = [bool]$Host.UI.SupportsVirtualTerminal } catch { $supportsVirtualTerminal = $false }
+    $canConfigurePSReadLinePrediction = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and $supportsVirtualTerminal
+    if ($canConfigurePSReadLinePrediction -and $setPSReadLineOption -and $setPSReadLineOption.Parameters.ContainsKey('PredictionSource')) {
+        Set-PSReadLineOption -PredictionSource HistoryAndPlugin -ErrorAction SilentlyContinue
+    }
+    if ($canConfigurePSReadLinePrediction -and $setPSReadLineOption -and $setPSReadLineOption.Parameters.ContainsKey('PredictionViewStyle')) {
+        Set-PSReadLineOption -PredictionViewStyle InlineView -ErrorAction SilentlyContinue
+    }
+    if ($setPSReadLineOption -and $setPSReadLineOption.Parameters.ContainsKey('EditMode')) {
+        Set-PSReadLineOption -EditMode Windows -ErrorAction SilentlyContinue
+    }
+
+    $setPSReadLineKeyHandler = Get-Command Set-PSReadLineKeyHandler -ErrorAction SilentlyContinue
+    if ($setPSReadLineKeyHandler) {
+        Set-PSReadLineKeyHandler -Key Tab -Function Complete -ErrorAction SilentlyContinue
+    }
+
+    # Bare `pshazz init` applies the theme configured in the pshazz config
+    # (Config/.config/pshazz/config.json); probe with SilentlyContinue so a
+    # host without pshazz pays no exception cost on every startup.
+    $pshazzCommand = Get-Command pshazz -ErrorAction SilentlyContinue
+    if ($null -ne $pshazzCommand) {
+        try { pshazz init } catch { }
+    }
+}
 # >>> wt-cwd-split (report CWD to Windows Terminal via OSC 9;9; enables duplicate tab/pane dir inheritance) >>>
 if ($env:WT_SESSION) {
     # re-run resilient: if something re-executed this profile and replaced the prompt
