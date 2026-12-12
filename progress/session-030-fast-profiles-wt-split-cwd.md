@@ -100,6 +100,14 @@ Windows PowerShell 5.1 profile alike).
   probes, loaded-flag latched only after setup completes). The
   unprefixed `profile.ps1` snapshot is a legacy full-profile copy, only
   consulted when no prefixed AllHosts backup exists.
+- Owner follow-up: prediction options were trimmed from every profile.
+  Verified against a bare `-NoProfile` PTY host that PSReadLine 2.3.6
+  (pwsh 7) already defaults to `HistoryAndPlugin` + `InlineView`, and
+  the owner's live pwsh profile (EditMode-only) yields the same values;
+  explicit prediction setup only mattered for 2.2-era defaults and
+  no-ops on stock 5.1. All profiles now share the EditMode-only block,
+  matching the owner's live profile; the compatibility guard-pattern
+  assertions apply in full only to a profile that opts into prediction.
 - Not verifiable in this Linux container: actual Windows Terminal
   split behavior and 5.1 runtime. The WT settings change is the
   documented `splitMode: duplicate` contract, the profile wrapper is

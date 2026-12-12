@@ -110,12 +110,20 @@ Describe "Cross-version compatibility infrastructure" {
         $violations.Count | Should -Be 0 -Because "$RelativePath PSReadLine setup must be structurally guarded. Violations: $($violations -join ', ')"
         # The CurrentUserAllHosts profile intentionally configures no PSReadLine:
         # it loads before the CurrentUserCurrentHost profile, which owns the
-        # interactive setup, so requiring prediction guards there would force
-        # every shell to pay for the same setup twice. Guard-pattern assertions
-        # therefore apply to profiles that actually invoke PSReadLine commands;
-        # profiles that invoke none must still be violation-free (above).
+        # interactive setup, so requiring guards there would force every shell
+        # to pay for the same setup twice. Guard-pattern assertions therefore
+        # apply to profiles that actually invoke PSReadLine commands; profiles
+        # that invoke none must still be violation-free (above).
+        #
+        # No committed profile sets prediction options: PSReadLine 2.3+ (pwsh 7)
+        # already defaults to HistoryAndPlugin + InlineView, and stock 5.1
+        # PSReadLine 2.0 lacks the 2.2+ parameters entirely, so the full
+        # prediction-guard pattern is required only from a profile that opts
+        # into -PredictionSource/-PredictionViewStyle. Profiles that set only
+        # universally available options must still probe EditMode capability.
+        $configuresPrediction = $content -match '\bSet-PSReadLineOption\s+-(PredictionSource|PredictionViewStyle)\b'
         $configuresPSReadLine = $content -match '\bSet-PSReadLineOption\s+-' -or $content -match '\bSet-PSReadLineKeyHandler\s+-'
-        if ($configuresPSReadLine) {
+        if ($configuresPrediction) {
             $content | Should -Match '\$setPSReadLineOption\s*=\s*Get-Command\s+Set-PSReadLineOption' -Because "$RelativePath must probe Set-PSReadLineOption before using version-specific parameters."
             $content | Should -Match "Parameters\.ContainsKey\('PredictionSource'\)" -Because "$RelativePath must guard PSReadLine 2.2+ prediction source support."
             $content | Should -Match "Parameters\.ContainsKey\('PredictionViewStyle'\)" -Because "$RelativePath must guard PSReadLine 2.2+ prediction view support."
@@ -125,6 +133,11 @@ Describe "Cross-version compatibility infrastructure" {
             $content | Should -Match '\$setPSReadLineKeyHandler\s*=\s*Get-Command\s+Set-PSReadLineKeyHandler' -Because "$RelativePath must not fail profile startup when PSReadLine is unavailable."
             $content | Should -Not -Match '\[Diagnostics\.CodeAnalysis\.SuppressMessageAttribute\(''PSUseCompatibleCommands''' -Because "$RelativePath must rely on structural guard filtering, not a file-wide compatibility suppression."
             $content | Should -Not -Match '(?m)(?-i)^\s*Set-PSReadLineOption\s+-PredictionViewStyle\s+InLineView\b'
+        }
+        elseif ($configuresPSReadLine) {
+            $content | Should -Match '\$setPSReadLineOption\s*=\s*Get-Command\s+Set-PSReadLineOption' -Because "$RelativePath must probe Set-PSReadLineOption before using version-specific parameters."
+            $content | Should -Match "Parameters\.ContainsKey\('EditMode'\)" -Because "$RelativePath must guard the EditMode option behind a capability probe so hosts whose PSReadLine lacks it no-op instead of erroring."
+            $content | Should -Not -Match '\[Diagnostics\.CodeAnalysis\.SuppressMessageAttribute\(''PSUseCompatibleCommands''' -Because "$RelativePath must rely on structural guard filtering, not a file-wide compatibility suppression."
         }
     }
 

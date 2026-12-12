@@ -6,9 +6,9 @@
 # redirected or non-interactive hosts (scripts, CI, agent shells), where it
 # only adds startup latency - and at most once per session, even if this
 # content is also present in another host's profile. Every capability probe
-# is required for Windows PowerShell 5.1 compatibility: stock 5.1 ships an
-# older PSReadLine without -PredictionSource/-PredictionViewStyle, and the
-# console may not support virtual-terminal rendering at all.
+# is required for Windows PowerShell 5.1 compatibility: stock 5.1 ships
+# PSReadLine 2.0 without the 2.2+ prediction parameters, so this profile
+# sets only the universally available EditMode option (capability-probed).
 $wallstopInteractiveHost = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
 # Test-Path probe (not a bare global read) so re-sourcing stays safe when the
 # session preset Set-StrictMode, where reading an unset variable throws.
@@ -21,25 +21,18 @@ if ($wallstopInteractiveHost -and -not $wallstopSetupAlreadyLoaded) {
         Import-Module PSReadLine -ErrorAction SilentlyContinue
     }
 
-    # -PredictionSource/-PredictionViewStyle require PSReadLine 2.2+, which is absent from
-    # stock Windows PowerShell 5.1. Probe capability before invoking so old PSReadLine no-ops.
+    # Intentionally minimal and identical in every host: EditMode Windows
+    # only. Current PSReadLine (2.3+, shipped with pwsh 7) already defaults
+    # to HistoryAndPlugin prediction with InlineView and menu completion, so
+    # setting prediction options explicitly buys nothing today (verified
+    # against a bare -NoProfile host); on stock Windows PowerShell 5.1 the
+    # 2.2+ prediction parameters do not exist and would no-op behind guards.
+    # If a future profile opts into -PredictionSource/-PredictionViewStyle,
+    # they must stay behind ContainsKey capability guards (the compatibility
+    # tests enforce this for any profile that sets them).
     $setPSReadLineOption = Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue
-    $supportsVirtualTerminal = $false
-    try { $supportsVirtualTerminal = [bool]$Host.UI.SupportsVirtualTerminal } catch { $supportsVirtualTerminal = $false }
-    $canConfigurePSReadLinePrediction = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and $supportsVirtualTerminal
-    if ($canConfigurePSReadLinePrediction -and $setPSReadLineOption -and $setPSReadLineOption.Parameters.ContainsKey('PredictionSource')) {
-        Set-PSReadLineOption -PredictionSource HistoryAndPlugin -ErrorAction SilentlyContinue
-    }
-    if ($canConfigurePSReadLinePrediction -and $setPSReadLineOption -and $setPSReadLineOption.Parameters.ContainsKey('PredictionViewStyle')) {
-        Set-PSReadLineOption -PredictionViewStyle InlineView -ErrorAction SilentlyContinue
-    }
     if ($setPSReadLineOption -and $setPSReadLineOption.Parameters.ContainsKey('EditMode')) {
         Set-PSReadLineOption -EditMode Windows -ErrorAction SilentlyContinue
-    }
-
-    $setPSReadLineKeyHandler = Get-Command Set-PSReadLineKeyHandler -ErrorAction SilentlyContinue
-    if ($setPSReadLineKeyHandler) {
-        Set-PSReadLineKeyHandler -Key Tab -Function Complete -ErrorAction SilentlyContinue
     }
 
     # Bare `pshazz init` applies the theme configured in the pshazz config
