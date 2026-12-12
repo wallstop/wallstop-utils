@@ -1,12 +1,57 @@
-Import-Module PSReadLine
-Set-PSReadLineOption -EditMode Windows
+# PowerShell 7+ profile (CurrentUserCurrentHost).
+#
+# Fast path: the interactive-only setup below (PSReadLine configuration and
+# the pshazz prompt) runs only in a real interactive console - never for
+# redirected or non-interactive hosts (scripts, CI, agent shells), where it
+# only adds startup latency - and at most once per session, even if this
+# content is also present in the CurrentUserAllHosts profile. The AllHosts
+# profile therefore intentionally contains no PSReadLine setup and only
+# session-independent definitions, so interactive setup runs exactly once,
+# here, after which the Windows Terminal working-directory reporting below
+# wraps whatever prompt pshazz installed.
+$wallstopInteractiveHost = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
+# Test-Path probe (not a bare global read) so re-sourcing stays safe when the
+# session preset Set-StrictMode, where reading an unset variable throws.
+$wallstopSetupAlreadyLoaded = Test-Path -Path variable:global:__WallstopInteractiveProfileLoaded
+if ($wallstopInteractiveHost -and -not $wallstopSetupAlreadyLoaded) {
 
-try { $null = gcm pshazz -ea stop; pshazz init } catch { }
+    # The console host normally loads PSReadLine itself for interactive
+    # sessions; only import it explicitly when that has not happened yet.
+    if (-not (Get-Module -Name PSReadLine -ErrorAction SilentlyContinue)) {
+        Import-Module PSReadLine -ErrorAction SilentlyContinue
+    }
+
+    # Intentionally minimal and identical in every host: EditMode Windows
+    # only. Current PSReadLine (2.3+, shipped with pwsh 7) already defaults
+    # to HistoryAndPlugin prediction with InlineView and menu completion, so
+    # setting prediction options explicitly buys nothing today (verified
+    # against a bare -NoProfile host); on stock Windows PowerShell 5.1 the
+    # 2.2+ prediction parameters do not exist and would no-op behind guards.
+    # If a future profile opts into -PredictionSource/-PredictionViewStyle,
+    # they must stay behind ContainsKey capability guards (the compatibility
+    # tests enforce this for any profile that sets them).
+    $setPSReadLineOption = Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue
+    if ($setPSReadLineOption -and $setPSReadLineOption.Parameters.ContainsKey('EditMode')) {
+        Set-PSReadLineOption -EditMode Windows -ErrorAction SilentlyContinue
+    }
+
+    # Bare `pshazz init` applies the theme configured in the pshazz config
+    # (Config/.config/pshazz/config.json); probe with SilentlyContinue so a
+    # host without pshazz pays no exception cost on every startup.
+    $pshazzCommand = Get-Command pshazz -ErrorAction SilentlyContinue
+    if ($null -ne $pshazzCommand) {
+        try { pshazz init } catch { }
+    }
+
+    # Mark setup as done only after it ran; a failed attempt stays retryable
+    # by re-sourcing the profile instead of being latched for the session.
+    $global:__WallstopInteractiveProfileLoaded = $true
+}
 # >>> wt-cwd-split (report CWD to Windows Terminal via OSC 9;9; enables duplicate tab/pane dir inheritance) >>>
 if ($env:WT_SESSION) {
     # re-run resilient: if something re-executed this profile and replaced the prompt
     # (e.g. a prompt tool re-initialising), re-capture and re-wrap; skip if already ours.
-    $isOurs = ($null -ne $global:__WT_CWD_SPLIT_WRAPPER_SB -and $function:prompt -eq $global:__WT_CWD_SPLIT_WRAPPER_SB)
+    $isOurs = ((Test-Path -Path variable:global:__WT_CWD_SPLIT_WRAPPER_SB) -and $function:prompt -eq $global:__WT_CWD_SPLIT_WRAPPER_SB)
     if (-not $isOurs) {
         $global:__WT_CWD_SPLIT_ORIGINAL_PROMPT = $function:prompt
         function global:prompt {

@@ -139,7 +139,10 @@ Describe "Backup host-state remediation" {
         $repairExitCode | Should -Be 0
         Test-Path -LiteralPath $destination -PathType Leaf | Should -BeTrue
         @(Get-ChildItem -LiteralPath $destinationDirectory -Filter "*.pre-portability-repair-*.bak" -File) | Should -HaveCount 1
-        (Get-Content -LiteralPath $destination -Raw) | Should -Match "Parameters\.ContainsKey\('PredictionSource'\)"
+        # The validated repository profile is intentionally EditMode-only
+        # (PSReadLine 2.3+ already defaults to HistoryAndPlugin prediction);
+        # the repair source must still be capability-guarded.
+        (Get-Content -LiteralPath $destination -Raw) | Should -Match "Parameters\.ContainsKey\('EditMode'\)"
     }
 
     It "repairs a selected Komorebi source into an explicit destination" {

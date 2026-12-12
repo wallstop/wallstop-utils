@@ -25,14 +25,34 @@ try {
         Get-ChildItem -LiteralPath $settingsDir -Filter "*$profileLeafName" -File -ErrorAction SilentlyContinue |
             Sort-Object Name -CaseSensitive
     )
-    if ($candidateBackups.Count -eq 0) {
+
+    # The CurrentUserAllHosts profile (profile.ps1 leaf) is backed up under
+    # its own name (CurrentUserAllHosts_profile.ps1) and must restore from
+    # that backup. The Microsoft leaf filter above cannot see it, so without
+    # this discovery the AllHosts target silently received the full
+    # CurrentUserCurrentHost profile and every shell paid for the same
+    # interactive setup twice (AllHosts load + CurrentHost load).
+    $allHostsLeafName = 'profile.ps1'
+    $allHostsCandidateBackups = @(
+        Get-ChildItem -LiteralPath $settingsDir -Filter "*$allHostsLeafName" -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ieq $allHostsLeafName -or $_.Name -ieq "CurrentUserAllHosts_$allHostsLeafName" } |
+            Sort-Object Name -CaseSensitive
+    )
+
+    if ($candidateBackups.Count -eq 0 -and $allHostsCandidateBackups.Count -eq 0) {
         Write-Error "E_POWERSHELL_RESTORE_SOURCE_MISSING: PowerShell settings backup not found in '$settingsDir'."
         exit 1
     }
 
     $prefixedBackups = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($candidate in $candidateBackups) {
-        if ($candidate.Name -match '^(?<profileName>[^_]+)_(?<leafName>.+)$' -and $Matches['leafName'] -ieq $profileLeafName) {
+    foreach ($candidate in @($candidateBackups) + @($allHostsCandidateBackups)) {
+        # Unprefixed canonical snapshots are not profile-specific backups; without
+        # this skip the canonical Microsoft leaf would register a spurious
+        # 'Microsoft.PowerShell' key (profileName='Microsoft.PowerShell').
+        if ($candidate.Name -ieq $profileLeafName -or $candidate.Name -ieq $allHostsLeafName) {
+            continue
+        }
+        if ($candidate.Name -match '^(?<profileName>[^_]+)_(?<leafName>.+)$' -and ($Matches['leafName'] -ieq $profileLeafName -or $Matches['leafName'] -ieq $allHostsLeafName)) {
             if (-not $prefixedBackups.ContainsKey($Matches['profileName'])) {
                 $prefixedBackups[$Matches['profileName']] = $candidate.FullName
             }
@@ -40,18 +60,25 @@ try {
     }
 
     $canonicalBackup = @($candidateBackups | Where-Object { $_.Name -ieq $profileLeafName } | Select-Object -First 1)
-    $fallbackBackupPath = $candidateBackups[0].FullName
+    $allHostsCanonicalBackup = @($allHostsCandidateBackups | Where-Object { $_.Name -ieq $allHostsLeafName } | Select-Object -First 1)
+    if ($candidateBackups.Count -gt 0) {
+        $fallbackBackupPath = $candidateBackups[0].FullName
+    }
+    else {
+        $fallbackBackupPath = $allHostsCandidateBackups[0].FullName
+    }
     if (-not (Test-Path -LiteralPath $fallbackBackupPath -PathType Leaf)) {
         Write-Error "E_POWERSHELL_RESTORE_FALLBACK_SOURCE_INVALID: Computed fallback source does not exist at '$fallbackBackupPath'."
         exit 1
     }
 
     Write-Verbose (
-        "PowerShell restore source diagnostics: settingsDir='{0}'; candidateCount={1}; candidates='{2}'; hasCanonical={3}" -f
+        "PowerShell restore source diagnostics: settingsDir='{0}'; candidateCount={1}; candidates='{2}'; hasCanonical={3}; allHostsCandidates='{4}'" -f
         $settingsDir,
         $candidateBackups.Count,
         (($candidateBackups | ForEach-Object { $_.Name }) -join ', '),
-        ($canonicalBackup.Count -gt 0)
+        ($canonicalBackup.Count -gt 0),
+        (($allHostsCandidateBackups | ForEach-Object { $_.Name }) -join ', ')
     )
 
     function Get-PreferredBackupForProfileName {
@@ -67,13 +94,18 @@ try {
             return $profileBackups[$profileName]
         }
 
-        foreach ($fallbackName in $fallbackProfileNames) {
-            if ($profileBackups.ContainsKey($fallbackName)) {
-                return $profileBackups[$fallbackName]
+        # Empty arrays bind as $null to the typed array parameters; iterating
+        # or dereferencing them under Set-StrictMode would throw instead of
+        # falling through to the next source.
+        if ($null -ne $fallbackProfileNames) {
+            foreach ($fallbackName in $fallbackProfileNames) {
+                if ($profileBackups.ContainsKey($fallbackName)) {
+                    return $profileBackups[$fallbackName]
+                }
             }
         }
 
-        if ($canonicalSource.Count -gt 0) {
+        if ($null -ne $canonicalSource -and $canonicalSource.Count -gt 0) {
             return $canonicalSource[0].FullName
         }
 
@@ -96,7 +128,12 @@ try {
         [void]$profileTargets.Add([pscustomobject]@{
                 Name         = 'CurrentUserCurrentHost'
                 Path         = $currentUserCurrentHostPath
-                FallbackList = @('CurrentUserAllHosts', 'WindowsPowerShellFallback')
+                # Never fall back to CurrentUserAllHosts: that backup is the
+                # minimal session-independent profile and would leave this
+                # slot without PSReadLine/pshazz/WT setup. The canonical
+                # Microsoft snapshot (checked after named fallbacks) is the
+                # correct cross-source fallback here.
+                FallbackList = @('WindowsPowerShellFallback')
             })
     }
 
@@ -105,7 +142,11 @@ try {
         [void]$profileTargets.Add([pscustomobject]@{
                 Name         = 'CurrentUserAllHosts'
                 Path         = $currentUserAllHostsPath
-                FallbackList = @('CurrentUserCurrentHost', 'WindowsPowerShellFallback')
+                # Empty on purpose: selection is own prefixed backup, then
+                # the AllHosts canonical snapshot, then the legacy default.
+                # Any named fallback here would be consulted BEFORE the
+                # canonical snapshot and could shadow it.
+                FallbackList = @()
             })
     }
 
@@ -118,7 +159,9 @@ try {
             [void]$profileTargets.Add([pscustomobject]@{
                     Name         = 'WindowsPowerShellFallback'
                     Path         = $windowsPowerShellLegacyPath
-                    FallbackList = @('CurrentUserCurrentHost', 'CurrentUserAllHosts')
+                    # Same cross-leaf rule as CurrentUserCurrentHost: the
+                    # minimal AllHosts backup must never fill a CurrentHost slot.
+                    FallbackList = @('CurrentUserCurrentHost')
                 })
         }
     }
@@ -136,7 +179,19 @@ try {
 
     $profilesRestored = 0
     foreach ($target in $profileTargets) {
-        $sourcePath = Get-PreferredBackupForProfileName -profileName $target.Name -fallbackProfileNames $target.FallbackList -profileBackups $prefixedBackups -canonicalSource $canonicalBackup -defaultBackup $fallbackBackupPath
+        # The AllHosts target's canonical fallback is the AllHosts snapshot
+        # (profile.ps1), not the CurrentHost canonical
+        # Microsoft.PowerShell_profile.ps1; the CurrentHost profile already
+        # owns interactive setup and copying it here would run it twice
+        # (the once-per-session profile guard bounds that legacy path).
+        # Its own prefixed backup (CurrentUserAllHosts_profile.ps1) is
+        # preferred over every fallback, so the minimal AllHosts profile
+        # from backup is what lands in the AllHosts slot. Note the
+        # unprefixed profile.ps1 snapshot is a legacy full-profile copy
+        # (byte-identical to the 5.1 fallback); it is only consulted when
+        # no prefixed AllHosts backup exists.
+        $targetCanonicalSource = if ($target.Name -eq 'CurrentUserAllHosts') { $allHostsCanonicalBackup } else { $canonicalBackup }
+        $sourcePath = Get-PreferredBackupForProfileName -profileName $target.Name -fallbackProfileNames $target.FallbackList -profileBackups $prefixedBackups -canonicalSource $targetCanonicalSource -defaultBackup $fallbackBackupPath
 
         Write-Verbose ("PowerShell restore target diagnostics: targetProfile='{0}'; destinationPath='{1}'; sourcePath='{2}'" -f $target.Name, $target.Path, $sourcePath)
 
