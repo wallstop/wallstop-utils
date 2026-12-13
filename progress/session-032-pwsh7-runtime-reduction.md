@@ -66,10 +66,12 @@ for wall-clock.
   workflows (script-quality, script-quality-rerun, git-experience);
   shard lists verified disjoint and complete against
   disk (45 files = 46 − GitExperience) by the new union test.
-- Projected Windows Pester sum after Phase 1: ~220s (463 − 100
-  GitExperience − 82 AgentNotify − ~20 ScriptSafety − ~40
-  PrePushHook reuse (unverified Windows estimate; harness-creation
-  tax is not measurable on Linux — CI artifacts will confirm)).
-- CI wall-clock verification (target: pwsh7 shards ≤4m median,
-  summed Pester ≤240s from artifacts) is recorded at PR time;
-  this file is updated with measured numbers before merge.
+- Measured on CI artifacts (PR #98 run `49045189998` and main run
+  `49045461741`): summed Pester 215.3s / 201.3s (target ≤240s);
+  shard walls 1m50s + 2m40s / 1m56s + 2m21s (target ≤4m each);
+  `PrePushHook.Tests.ps1` 120.8s → 54.4s/61.0s (harness reuse saved
+  ~50%, not the hypothesized ~40s flat); `ScriptSafetyConventions`
+  45.2s → 30.8s/29.1s (prefilters); test counts identical across
+  runs (470 + 1,116, 0 failures). Shard lists kept as-is: sample-2
+  Komorebi time (23.2s vs 43.1s in sample 1) showed the PR-run
+  imbalance was variance, and both shard walls sit well under 4m.
