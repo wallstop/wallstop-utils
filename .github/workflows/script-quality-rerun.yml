@@ -54,12 +54,18 @@ jobs:
           esac
 
           jobs_json="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")"
+          failed_jobs_tsv="$(printf '%s' "$jobs_json" | jq -r '.jobs[] | select(.conclusion == "failure" and .completed_at != null) | [.id, .name, .started_at, .completed_at] | @tsv')"
           qualifies=0
           while IFS=$'\t' read -r job_id job_name started_at completed_at; do
             [[ -n "$job_id" ]] || continue
             case "$job_name" in
-              "PowerShell tests (PowerShell 7+)"|"PowerShell tests (Windows PowerShell 5.1)") ;;
+              "PowerShell tests (PowerShell 7+) shard "*|"PowerShell tests (PowerShell 7+)") ;;
+              "PowerShell tests (Windows PowerShell 5.1)") ;;
               *) continue ;;
+            esac
+            duration_threshold_minutes=25
+            case "$job_name" in
+              "PowerShell tests (Windows PowerShell 5.1)") duration_threshold_minutes=12 ;;
             esac
 
             annotations=""
@@ -71,13 +77,13 @@ jobs:
             if printf '%s' "$annotations" | grep -qi "lost communication"; then
               echo "Runner-loss annotation on '$job_name' (duration ${duration_minutes}m): qualifies for rerun."
               qualifies=1
-            elif [[ "$duration_minutes" -gt 25 ]]; then
+            elif [[ "$duration_minutes" -gt "$duration_threshold_minutes" ]]; then
               echo "Abnormal duration ${duration_minutes}m on '$job_name' with annotation '${annotations:0:120}': qualifies for rerun."
               qualifies=1
             else
               echo "Genuine fast failure on '$job_name' (duration ${duration_minutes}m, annotation '${annotations:0:120}'): not rerunning."
             fi
-          done < <(printf '%s' "$jobs_json" | jq -r '.jobs[] | select(.conclusion == "failure" and .completed_at != null) | [.id, .name, .started_at, .completed_at] | @tsv')
+          done <<< "$failed_jobs_tsv"
 
           if [[ "$qualifies" -eq 1 ]]; then
             echo "Rerunning failed jobs of run ${RUN_ID} (single attempt-gated rerun)."

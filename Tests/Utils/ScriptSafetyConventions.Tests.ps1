@@ -436,6 +436,20 @@ BeforeDiscovery { $script:ready = $true }
         $content | Should -Match 'E_AGENT_NOTIFY_SUITE_CAPTURE_FAILED'
         $content | Should -Not -Match '\$process\.Kill\('
         $content | Should -Not -Match '\.WaitForExit\(\s*\)'
+        $content | Should -Match 'Test-IsWindowsPlatform' -Because (
+            'The bash suite Describe must skip on Windows (it runs on the Linux precommit lane); only the layout contracts run on Windows.'
+        )
+
+        $workflow = (Get-Content -Path $script:crossLanguageWorkflowPath -Raw) -replace "`r", ''
+        $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]*bash Scripts/AgentNotify/tests/run\.sh' -Because (
+            'The AgentNotify bash offline suite must execute in the Linux precommit lane (script-quality.yml) so the Windows pwsh7 lane does not pay its Git-Bash subprocess tax.'
+        )
+        $workflow | Should -Match 'Run AgentNotify bash suite[\s\S]{0,200}?timeout-minutes:\s+10' -Because (
+            'The Linux AgentNotify step must be time-bounded; precommit-linux has no job timeout, so a hung run.sh would otherwise burn the 360m default.'
+        )
+        $workflow | Should -Match 'FAIL:\[\[:space:\]\]\*0' -Because (
+            'The Linux AgentNotify step must assert the FAIL: 0 summary line, preserving the Pester wrapper assertion it replaces.'
+        )
     }
 
     It "does not truncate FunctionDefinitionAst matches before exact-cardinality assertions" {
@@ -444,6 +458,14 @@ BeforeDiscovery { $script:ready = $true }
         $violations = New-Object System.Collections.Generic.List[string]
 
         foreach ($testFile in $testFiles) {
+            # Prefilter: detecting a FunctionDefinitionAst assignment requires the
+            # literal type name in the file text, so files without it are skipped
+            # before parsing (semantics identical, avoids most full-file parses).
+            $testContent = [System.IO.File]::ReadAllText($testFile.FullName, [System.Text.Encoding]::UTF8)
+            if ($testContent -notmatch 'FunctionDefinitionAst') {
+                continue
+            }
+
             $tokens = $null
             $parseErrors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($testFile.FullName, [ref]$tokens, [ref]$parseErrors)
@@ -585,6 +607,11 @@ Describe "Scope safety conventions" {
                 continue
             }
 
+            # Precompute function extents once: the FindAll predicates below run
+            # per node, and a Where-Object pipeline per node dominated this test.
+            $functionStarts = @($functions | ForEach-Object { $_.Extent.StartOffset })
+            $functionEnds = @($functions | ForEach-Object { $_.Extent.EndOffset })
+
             $topLevelParamNames = @()
             if ($null -ne $ast.ParamBlock) {
                 foreach ($topParam in $ast.ParamBlock.Parameters) {
@@ -603,9 +630,13 @@ Describe "Scope safety conventions" {
                             return $false
                         }
 
-                        $isInsideFunction = @($functions | Where-Object {
-                                $node.Extent.StartOffset -ge $_.Extent.StartOffset -and $node.Extent.EndOffset -le $_.Extent.EndOffset
-                            }).Count -gt 0
+                        $isInsideFunction = $false
+                        for ($functionIndex = 0; $functionIndex -lt $functionStarts.Count; $functionIndex++) {
+                            if ($node.Extent.StartOffset -ge $functionStarts[$functionIndex] -and $node.Extent.EndOffset -le $functionEnds[$functionIndex]) {
+                                $isInsideFunction = $true
+                                break
+                            }
+                        }
 
                         return -not $isInsideFunction
                     }, $true))
@@ -626,9 +657,13 @@ Describe "Scope safety conventions" {
                             return $false
                         }
 
-                        $isInsideFunction = @($functions | Where-Object {
-                                $node.Extent.StartOffset -ge $_.Extent.StartOffset -and $node.Extent.EndOffset -le $_.Extent.EndOffset
-                            }).Count -gt 0
+                        $isInsideFunction = $false
+                        for ($functionIndex = 0; $functionIndex -lt $functionStarts.Count; $functionIndex++) {
+                            if ($node.Extent.StartOffset -ge $functionStarts[$functionIndex] -and $node.Extent.EndOffset -le $functionEnds[$functionIndex]) {
+                                $isInsideFunction = $true
+                                break
+                            }
+                        }
 
                         return -not $isInsideFunction
                     }, $true))
@@ -1649,7 +1684,10 @@ Describe "CI scope expansion" {
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*\$winPs51TestPaths\s*=\s*@\([\s\S]*WindowsPowerShell51RuntimeSmoke\.Tests\.ps1[\s\S]*CompatibilityHelpers\.Tests\.ps1[\s\S]*CompatibilityConventions\.Tests\.ps1[\s\S]*Install-PowerShellQualityModules\.Tests\.ps1[\s\S]*Get-UnresolvedPRComments\.Tests\.ps1'
         $workflow | Should -Match 'Run Pester suite under Windows PowerShell 5\.1[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-TestPath\s+\$winPs51TestPaths[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-winps51\.xml"'
         $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*timeout-minutes:\s+20'
-        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-pwsh7\.xml"'
+        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*Invoke-PesterQualityGate\.ps1[\s\S]*-OutputVerbosity\s+None[\s\S]*-TestResultOutputPath\s+"testresults-pwsh7-shard\$\(\$env:PWSH7_SHARD\)\.xml"'
+        $workflow | Should -Match 'Run Pester suite under PowerShell 7\+[\s\S]*\$shard1TestPaths\s*=\s*@\([\s\S]*\$shard2TestPaths\s*=\s*@\([\s\S]*& \$pesterGateScript[\s\S]*-TestPath\s+\$pwsh7TestPaths' -Because (
+            'The pwsh7 lane must run two explicit balanced shards selected by PWSH7_SHARD; the union-coverage convention test pins shard contents and the single exclusion.'
+        )
         $workflow | Should -Match 'Windows PowerShell 5\.1 Pester duration: \$elapsedSeconds seconds'
         $workflow | Should -Match 'PowerShell 7\+ Pester duration: \$elapsedSeconds seconds'
         $workflow | Should -Match 'Install Pester 5 \(Windows PowerShell 5\.1\)[\s\S]*Install-PowerShellQualityModules\.ps1 -Modules Pester'
@@ -1659,20 +1697,79 @@ Describe "CI scope expansion" {
         $workflow | Should -Not -Match 'Install-PowerShellQualityModules\.ps1 -Modules Pester,PSScriptAnalyzer'
     }
 
+    It "keeps pwsh7 shard lists disjoint, complete, and singly excluding a covered-elsewhere file" {
+        $workflow = (Get-Content -Path $script:crossLanguageWorkflowPath -Raw) -replace "`r", ''
+        $jobStart = $workflow.IndexOf('powershell-tests-pwsh7:')
+        $jobEnd = $workflow.IndexOf('validation-summary:', $jobStart)
+        $jobStart | Should -BeGreaterThan -1 -Because 'The pwsh7 job block must exist in script-quality.yml.'
+        $jobEnd | Should -BeGreaterThan $jobStart -Because 'The pwsh7 job block must precede validation-summary.'
+        $jobRegion = $workflow.Substring($jobStart, $jobEnd - $jobStart)
+        $jobRegion | Should -Match 'shard:\s*\[1,\s*2\]' -Because 'The pwsh7 matrix must define exactly shards 1 and 2; the step selection fails closed on any other value.'
+        $jobRegion | Should -Match 'fail-fast:\s*false' -Because 'Both shards must run to completion so one shard failure never hides the other shard result.'
+        $jobRegion | Should -Match 'E_CI_PWSH7_SHARD_UNEXPECTED' -Because 'Shard selection must fail closed on any unexpected PWSH7_SHARD value instead of silently running shard 2.'
+
+        $shard1Start = $jobRegion.IndexOf('$shard1TestPaths')
+        $shard2Start = $jobRegion.IndexOf('$shard2TestPaths')
+        $shard1Start | Should -BeGreaterThan -1 -Because 'Shard 1 path list must exist in the pwsh7 job.'
+        $shard2Start | Should -BeGreaterThan $shard1Start -Because 'Shard 2 path list must follow shard 1 in the pwsh7 job.'
+        $shard1Region = $jobRegion.Substring($shard1Start, $shard2Start - $shard1Start)
+        $shard2Region = $jobRegion.Substring($shard2Start)
+
+        $testPathPattern = '"(?<path>Tests/[^"]+\.Tests\.ps1)"'
+        $shard1Files = @([System.Text.RegularExpressions.Regex]::Matches($shard1Region, $testPathPattern) | ForEach-Object { $_.Groups['path'].Value })
+        $shard2Files = @([System.Text.RegularExpressions.Regex]::Matches($shard2Region, $testPathPattern) | ForEach-Object { $_.Groups['path'].Value })
+        $shard1Files.Count | Should -BeGreaterThan 0 -Because 'Shard 1 must list at least one test file.'
+        $shard2Files.Count | Should -BeGreaterThan 0 -Because 'Shard 2 must list at least one test file.'
+
+        $overlap = @($shard1Files | Where-Object { $shard2Files -contains $_ })
+        $overlap.Count | Should -Be 0 -Because "Shards must be disjoint; overlapping entries would run twice. Overlap: $($overlap -join ', ')"
+
+        $testsRoot = Join-Path -Path $script:repoRoot -ChildPath 'Tests'
+        $diskFiles = @(
+            Get-ChildItem -LiteralPath $testsRoot -Recurse -Filter '*.Tests.ps1' -File |
+                ForEach-Object {
+                    $relative = Get-RelativePathCompat -BasePath $script:repoRoot -TargetPath $_.FullName
+                    ($relative -replace '[\\/]+', '/')
+                }
+        )
+        $shardedFiles = @($shard1Files) + @($shard2Files)
+        $duplicateSharded = @($shardedFiles | Group-Object | Where-Object { $_.Count -gt 1 })
+        $duplicateNames = @($duplicateSharded | ForEach-Object { $_.Name }) -join ', '
+        $duplicateSharded.Count | Should -Be 0 -Because "No file may appear twice within or across shards. Duplicates: $duplicateNames"
+        $phantomFiles = @($shardedFiles | Where-Object { $diskFiles -notcontains $_ })
+        $phantomFiles.Count | Should -Be 0 -Because "Shard lists must not reference files absent from disk. Phantoms: $($phantomFiles -join ', ')"
+        $excludedFiles = @($diskFiles | Where-Object { $shardedFiles -notcontains $_ } | Sort-Object)
+        $excludedFiles | Should -Be @('Tests/Utils/GitExperience.Tests.ps1') -Because (
+            'Shard union must equal every Tests/*.Tests.ps1 except GitExperience.Tests.ps1; any new exclusion must be justified here and proven covered elsewhere, and any new test file must be added to a shard.'
+        )
+
+        $gitExperienceWorkflowPath = Join-Path -Path $script:repoRoot -ChildPath '.github/workflows/git-experience.yml'
+        $gitExperienceWorkflow = (Get-Content -Path $gitExperienceWorkflowPath -Raw) -replace "`r", ''
+        $gitExperienceWorkflow | Should -Match 'GitExperience\.Tests\.ps1' -Because (
+            'The excluded GitExperience.Tests.ps1 must be covered by the git-experience workflow (ubuntu/macos/windows pwsh + windows powershell matrix).'
+        )
+        $gitExperienceWorkflow | Should -Match 'Invoke-PesterQualityGate\.ps1' -Because (
+            'The git-experience workflow must actually execute its Pester tests through the shared gate.'
+        )
+        $gitExperienceWorkflow | Should -Match 'Scripts/Utils/Common/CompatibilityHelpers\.ps1' -Because (
+            'GitExperience.IO.ps1 dot-sources CompatibilityHelpers.ps1; the git-experience workflow must trigger on that transitive dependency so helper changes cannot silently lose their only Windows coverage.'
+        )
+    }
+
     It "keeps each Pester XML artifact upload bound to its own always-run step" {
         $crossLanguageWorkflow = Get-Content -Path $script:crossLanguageWorkflowPath -Raw
         $prSummarizerWorkflow = Get-Content -Path $script:workflowPath -Raw
 
         $crossLanguageUploadBlocks = @(Get-GitHubWorkflowStepBlocks -WorkflowContent $crossLanguageWorkflow -StepName 'Upload test results')
         $winPsUploadBlocks = @($crossLanguageUploadBlocks | Where-Object { $_ -match '(?m)^[^\S\r\n]*name:[^\S\r\n]+pester-winps51[^\S\r\n]*$' })
-        $pwshUploadBlocks = @($crossLanguageUploadBlocks | Where-Object { $_ -match '(?m)^[^\S\r\n]*name:[^\S\r\n]+pester-pwsh7[^\S\r\n]*$' })
+        $pwshUploadBlocks = @($crossLanguageUploadBlocks | Where-Object { $_ -match '(?m)^[^\S\r\n]*name:[^\S\r\n]+pester-pwsh7-shard[^\r\n]*$' })
 
         $winPsUploadBlocks.Count | Should -Be 1 -Because 'The Windows PowerShell 5.1 Pester artifact upload step should be uniquely identifiable.'
         $pwshUploadBlocks.Count | Should -Be 1 -Because 'The PowerShell 7+ Pester artifact upload step should be uniquely identifiable.'
         $winPsUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*if:[^\S\r\n]+always\(\)[^\S\r\n]*$'
         $winPsUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*path:[^\S\r\n]+testresults-winps51\.xml[^\S\r\n]*$'
         $pwshUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*if:[^\S\r\n]+always\(\)[^\S\r\n]*$'
-        $pwshUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*path:[^\S\r\n]+testresults-pwsh7\.xml[^\S\r\n]*$'
+        $pwshUploadBlocks[0] | Should -Match '(?m)^[^\S\r\n]*path:[^\S\r\n]+testresults-pwsh7-shard[^\r\n]*\.xml[^\S\r\n]*$'
 
         $prUploadBlocks = @(Get-GitHubWorkflowStepBlocks -WorkflowContent $prSummarizerWorkflow -StepName 'Upload Pester test results')
         $prUploadBlocks.Count | Should -Be 1 -Because 'The PR summarizer Pester artifact upload step should be uniquely identifiable.'
@@ -5068,11 +5165,11 @@ Describe "Windows runner-loss resilience conventions" {
     It "bounds the Windows Pester jobs with job-level timeouts" {
         $workflow = Get-Content -Path $script:crossLanguageWorkflowPath -Raw
 
-        $workflow | Should -Match 'powershell-tests-winps51:\s*\r?\n\s+name:\s+[^\r\n]+\r?\n\s+runs-on:\s+windows-latest\r?\n\s+timeout-minutes:\s+15' -Because (
+        $workflow | Should -Match 'powershell-tests-winps51:[\s\S]*?timeout-minutes:\s+15' -Because (
             'WinPS51 job must carry a 15-minute job-level timeout as the backstop above its 10-minute Pester step timeout.'
         )
-        $workflow | Should -Match 'powershell-tests-pwsh7:\s*\r?\n\s+name:\s+[^\r\n]+\r?\n\s+runs-on:\s+windows-latest\r?\n\s+timeout-minutes:\s+30' -Because (
-            'pwsh7 job must carry a 30-minute job-level timeout as the backstop above its 20-minute Pester step timeout.'
+        $workflow | Should -Match 'powershell-tests-pwsh7:[\s\S]*?timeout-minutes:\s+30' -Because (
+            'pwsh7 shard jobs must carry a 30-minute job-level timeout as the backstop above their 20-minute Pester step timeout.'
         )
     }
 
@@ -5086,7 +5183,11 @@ Describe "Windows runner-loss resilience conventions" {
         $rerunWorkflow | Should -Match 'workflow_run' -Because 'The rerun must be triggered by completion of the Script Quality workflow.'
         $rerunWorkflow | Should -Match 'workflows:\s*\["Script Quality"\]' -Because 'Only Script Quality failures may trigger the rerun.'
         $rerunWorkflow | Should -Match "workflow_run\.conclusion\s*==\s*'failure'.*workflow_run\.run_attempt\s*==\s*1" -Because 'The rerun must be single-shot: first-attempt failures only, so a genuinely failing or re-failing run is left red.'
-        $rerunWorkflow | Should -Match 'lost communication' -Because 'The rerun gate must require the runner-loss signature (lost-communication annotation or abnormal >25m Windows Pester job duration), not any failure.'
+        $rerunWorkflow | Should -Match 'lost communication' -Because 'The rerun gate must require the runner-loss signature (lost-communication annotation or abnormal per-job duration: >25m pwsh7 shards, >12m WinPS51), not any failure.'
+        $rerunWorkflow | Should -Match 'PowerShell tests \(PowerShell 7\+\) shard ' -Because 'The rerun gate must recognize the sharded pwsh7 job names (PowerShell tests (PowerShell 7+) shard N).'
+        $rerunWorkflow | Should -Match 'duration_threshold_minutes=12' -Because 'WinPS51 (15m job cap) must use a 12m duration threshold; the >25m pwsh7 threshold would be unreachable under its cap.'
+        $rerunWorkflow | Should -Match 'Windows PowerShell 5\.1' -Because 'The per-job duration threshold must special-case the WinPS51 job.'
+        $rerunWorkflow | Should -Match '2>/dev/null' -Because 'Annotation fetch failures must degrade to the duration signal instead of failing the rerun workflow.'
         $rerunWorkflow | Should -Match 'push\|pull_request' -Because 'Scheduled/manual runs must not be auto-rerun; only push and pull_request failures qualify.'
         $rerunWorkflow | Should -Match 'gh run rerun "\$RUN_ID" --failed' -Because 'Recovery must rerun only the failed jobs of the affected run.'
         $rerunWorkflow | Should -Match '(?m)^\s*actions:\s*write\s*$' -Because '`gh run rerun` requires actions: write.'
@@ -5489,6 +5590,17 @@ Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "PATH" -Value
         foreach ($scriptFile in $scriptFiles) {
             $relativePath = (Get-RelativePathCompat -BasePath $script:repoRoot -TargetPath $scriptFile.FullName) -replace '[\\/]+', '/'
             if ($excludedRelativePaths.Contains($relativePath)) {
+                continue
+            }
+
+            # Prefilter: a ProcessStartInfo creation or typed parameter requires
+            # the literal type name in the file text, so files without it cannot
+            # declare ProcessStartInfo variables and are skipped before parsing.
+            # Detector semantics identical; the parse-error fail-fast below now
+            # applies only to candidate files (syntax errors elsewhere remain
+            # covered by the analyzer/format gates).
+            $scriptContent = [System.IO.File]::ReadAllText($scriptFile.FullName, [System.Text.Encoding]::UTF8)
+            if ($scriptContent -notmatch 'ProcessStartInfo') {
                 continue
             }
 

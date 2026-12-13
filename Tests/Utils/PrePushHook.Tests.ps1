@@ -1219,55 +1219,62 @@ function script:Invoke-PrePushHookHarness {
     $harnessPath = ConvertTo-BashPath -Path $Harness.BinRoot
     $stdinPath = Join-Path -Path $Harness.Root -ChildPath "pre-push-stdin.txt"
     Write-Utf8NoBomFile -Path $stdinPath -Content $Stdin
-    $skipWorktreeFixture = $Environment.ContainsKey("WALLSTOP_TEST_SKIP_WORKTREE_FIXTURE") -and [string]$Environment["WALLSTOP_TEST_SKIP_WORKTREE_FIXTURE"] -eq "1"
-    if (-not $skipWorktreeFixture) {
-        foreach ($changedFileOutputKey in @("WALLSTOP_TEST_DIFF_OUTPUT", "WALLSTOP_TEST_LS_FILES_OUTPUT", "WALLSTOP_TEST_LS_TREE_OUTPUT")) {
-            if (-not $Environment.ContainsKey($changedFileOutputKey)) {
-                continue
-            }
-
-            $changedFileOutput = [string]$Environment[$changedFileOutputKey]
-            if ([string]::IsNullOrWhiteSpace([string]$changedFileOutput)) {
-                continue
-            }
-
-            foreach ($changedFile in ([string]$changedFileOutput -split "`r?`n")) {
-                if ([string]::IsNullOrWhiteSpace($changedFile)) {
+    $fixturePaths = New-Object System.Collections.Generic.List[string]
+    $process = $null
+    try {
+        $skipWorktreeFixture = $Environment.ContainsKey("WALLSTOP_TEST_SKIP_WORKTREE_FIXTURE") -and [string]$Environment["WALLSTOP_TEST_SKIP_WORKTREE_FIXTURE"] -eq "1"
+        if (-not $skipWorktreeFixture) {
+            foreach ($changedFileOutputKey in @("WALLSTOP_TEST_DIFF_OUTPUT", "WALLSTOP_TEST_LS_FILES_OUTPUT", "WALLSTOP_TEST_LS_TREE_OUTPUT")) {
+                if (-not $Environment.ContainsKey($changedFileOutputKey)) {
                     continue
                 }
 
-                $fixturePath = Join-Path -Path $Harness.RepoRoot -ChildPath $changedFile
-                Write-Utf8NoBomFile -Path $fixturePath -Content "#!/usr/bin/env bash`ntrue`n"
+                $changedFileOutput = [string]$Environment[$changedFileOutputKey]
+                if ([string]::IsNullOrWhiteSpace([string]$changedFileOutput)) {
+                    continue
+                }
+
+                foreach ($changedFile in ([string]$changedFileOutput -split "`r?`n")) {
+                    if ([string]::IsNullOrWhiteSpace($changedFile)) {
+                        continue
+                    }
+
+                    $fixturePath = Join-Path -Path $Harness.RepoRoot -ChildPath $changedFile
+                    Write-Utf8NoBomFile -Path $fixturePath -Content "#!/usr/bin/env bash`ntrue`n"
+                    $fixturePaths.Add($fixturePath) | Out-Null
+                }
             }
         }
-    }
 
-    $bashStdinPath = ConvertTo-BashPath -Path $stdinPath
-    $startInfo.WorkingDirectory = $Harness.RepoRoot
-    $startInfo.UseShellExecute = $false
-    $startInfo.RedirectStandardInput = $false
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.RedirectStandardError = $true
-    $startInfo.CreateNoWindow = $true
-    Set-PortableProcessArguments -StartInfo $startInfo -ArgumentList @("--noprofile", "--norc", "-c", 'exec "$1" < "$2"', "wallstop-prepush-harness", $bashHookPath, $bashStdinPath)
-    Assert-PrePushHarnessCommandResolution -Harness $Harness -PathValue $harnessPath
-    Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "PATH" -Value $harnessPath
-    Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_TEST_PATH_PREPEND" -Value $harnessPath
-    Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "BASH_ENV" -Value (Get-BashPathPrependEnvPath)
-    Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_TEST_REPO_ROOT" -Value (ConvertTo-BashPath -Path $Harness.RepoRoot)
-    Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_TEST_COMMAND_LOG" -Value (ConvertTo-BashPath -Path $Harness.CommandLogPath)
-    Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_PREPUSH_TIMEOUT_SECONDS" -Value "90"
+        # Shared-harness reuse: every invocation starts from a clean command log
+        # (the per-case harness previously provided this by construction).
+        [System.IO.File]::WriteAllText($Harness.CommandLogPath, "", [System.Text.UTF8Encoding]::new($false))
 
-    foreach ($key in $Environment.Keys) {
-        Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name ([string]$key) -Value ([string]$Environment[$key])
-    }
+        $bashStdinPath = ConvertTo-BashPath -Path $stdinPath
+        $startInfo.WorkingDirectory = $Harness.RepoRoot
+        $startInfo.UseShellExecute = $false
+        $startInfo.RedirectStandardInput = $false
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+        $startInfo.CreateNoWindow = $true
+        Set-PortableProcessArguments -StartInfo $startInfo -ArgumentList @("--noprofile", "--norc", "-c", 'exec "$1" < "$2"', "wallstop-prepush-harness", $bashHookPath, $bashStdinPath)
+        Assert-PrePushHarnessCommandResolution -Harness $Harness -PathValue $harnessPath
+        Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "PATH" -Value $harnessPath
+        Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_TEST_PATH_PREPEND" -Value $harnessPath
+        Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "BASH_ENV" -Value (Get-BashPathPrependEnvPath)
+        Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_TEST_REPO_ROOT" -Value (ConvertTo-BashPath -Path $Harness.RepoRoot)
+        Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_TEST_COMMAND_LOG" -Value (ConvertTo-BashPath -Path $Harness.CommandLogPath)
+        Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name "WALLSTOP_PREPUSH_TIMEOUT_SECONDS" -Value "90"
 
-    $process = [System.Diagnostics.Process]::Start($startInfo)
-    if ($null -eq $process) {
-        throw "E_CONFIG_ERROR: failed to start pre-push hook harness."
-    }
+        foreach ($key in $Environment.Keys) {
+            Set-PortableProcessEnvironmentVariable -StartInfo $startInfo -Name ([string]$key) -Value ([string]$Environment[$key])
+        }
 
-    try {
+        $process = [System.Diagnostics.Process]::Start($startInfo)
+        if ($null -eq $process) {
+            throw "E_CONFIG_ERROR: failed to start pre-push hook harness."
+        }
+
         $stdoutTask = $process.StandardOutput.ReadToEndAsync()
         $stderrTask = $process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit($TimeoutMilliseconds)) {
@@ -1329,7 +1336,17 @@ function script:Invoke-PrePushHookHarness {
         }
     }
     finally {
-        $process.Dispose()
+        if ($null -ne $process) {
+            $process.Dispose()
+        }
+        # Shared-harness reuse: remove this invocation's worktree fixtures so
+        # the next case starts from the same repo state a fresh harness
+        # provided (empty parent directories may remain).
+        foreach ($fixturePath in $fixturePaths) {
+            if ([System.IO.File]::Exists($fixturePath)) {
+                [System.IO.File]::Delete($fixturePath)
+            }
+        }
     }
 }
 
@@ -1428,6 +1445,18 @@ Describe "pre-push Bash harness path conversion" {
 }
 
 Describe "pre-push changed-file hook behavior" {
+    BeforeAll {
+        # Build the harness once and reuse it across cases: creation writes
+        # ~17 shim scripts plus directory/chmod work that dominated per-case
+        # cost on Windows. Invoke-PrePushHookHarness truncates the command
+        # log and deletes per-case worktree fixtures per invocation, so
+        # cases stay isolated. Guarded so bash-less hosts keep the existing
+        # per-case skip behavior in BeforeEach instead of failing here.
+        if ($null -ne $script:bashCommand) {
+            $script:sharedPrePushHarness = New-PrePushHookHarness
+        }
+    }
+
     BeforeEach {
         if ($null -eq $script:bashCommand) {
             Set-ItResult -Skipped -Because "bash is unavailable."
@@ -1740,7 +1769,7 @@ Describe "pre-push changed-file hook behavior" {
             AssertFileListCleanup = $false
         }
     ) {
-        $harness = New-PrePushHookHarness
+        $harness = if ($RemovePreCommit) { New-PrePushHookHarness } else { $script:sharedPrePushHarness }
         if ($RemovePreCommit) {
             Remove-Item -LiteralPath (Join-Path -Path $harness.BinRoot -ChildPath "pre-commit") -Force
         }
@@ -1785,7 +1814,7 @@ Describe "pre-push changed-file hook behavior" {
     }
 
     It "emits real remaining-budget diagnostics after file-list setup consumes slack" {
-        $harness = New-PrePushHookHarness
+        $harness = $script:sharedPrePushHarness
         $mktempCounterPath = Join-Path -Path $harness.Root -ChildPath "mktemp-count.txt"
         $result = Invoke-PrePushHookHarness -Harness $harness -Stdin "refs/heads/main local456 refs/heads/main remote123`n" -TimeoutMilliseconds 25000 -Environment @{
             WALLSTOP_PREPUSH_TIMEOUT_SECONDS     = "60"
@@ -1812,7 +1841,7 @@ Describe "pre-push changed-file hook behavior" {
     }
 
     It "validates supported non-HEAD pushed blobs in the fast gate" {
-        $harness = New-PrePushHookHarness
+        $harness = $script:sharedPrePushHarness
         $result = Invoke-PrePushHookHarness -Harness $harness -Stdin "refs/heads/release local456 refs/heads/release remote123`n" -Environment @{
             WALLSTOP_TEST_NON_HEAD_PUSH = "1"
             WALLSTOP_TEST_DIFF_OUTPUT   = ".githooks/pre-push`n"
@@ -1827,7 +1856,7 @@ Describe "pre-push changed-file hook behavior" {
     }
 
     It "fails on invalid pushed shell blobs even when validation is independent of the worktree" {
-        $harness = New-PrePushHookHarness
+        $harness = $script:sharedPrePushHarness
         $result = Invoke-PrePushHookHarness -Harness $harness -Stdin "refs/heads/release local456 refs/heads/release remote123`n" -Environment @{
             WALLSTOP_TEST_NON_HEAD_PUSH       = "1"
             WALLSTOP_TEST_DIFF_OUTPUT         = ".githooks/pre-push`n"
@@ -1845,7 +1874,7 @@ Describe "pre-push changed-file hook behavior" {
     }
 
     It "fails closed for recovery-backed pre-push validation when pushed commits differ from HEAD" {
-        $harness = New-PrePushHookHarness
+        $harness = $script:sharedPrePushHarness
         $result = Invoke-PrePushHookHarness -Harness $harness -Stdin "refs/heads/release local456 refs/heads/release remote123`n" -Environment @{
             WALLSTOP_PREPUSH_FULL_SUITE  = "1"
             WALLSTOP_TEST_NON_HEAD_PUSH  = "1"
@@ -1862,7 +1891,7 @@ Describe "pre-push changed-file hook behavior" {
     }
 
     It "fails closed for recovery-backed pre-push validation when a pushed target is deleted from the worktree" {
-        $harness = New-PrePushHookHarness
+        $harness = $script:sharedPrePushHarness
         $result = Invoke-PrePushHookHarness -Harness $harness -Stdin "refs/heads/main local456 refs/heads/main remote123`n" -Environment @{
             WALLSTOP_PREPUSH_FULL_SUITE        = "1"
             WALLSTOP_TEST_DIFF_OUTPUT          = ".githooks/pre-push`n"

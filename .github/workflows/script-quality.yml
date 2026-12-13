@@ -154,6 +154,20 @@ jobs:
         shell: pwsh
         run: ./Scripts/Utils/Quality/Test-LlmHarness.ps1
 
+      # AgentNotify bash offline suite lives here (Linux) instead of inside
+      # the Windows pwsh7 Pester lane, where Git-Bash subprocess tax made it
+      # the single most expensive test case (~82s vs ~16s on Linux). The
+      # Pester wrapper in Tests/Utils/AgentNotify.Tests.ps1 skips its bash
+      # Describe on Windows; the layout contracts still run everywhere.
+      - name: Run AgentNotify bash suite
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          command -v jq >/dev/null || { echo "::error::E_AGENT_NOTIFY_JQ_MISSING: jq is required by Scripts/AgentNotify/tests/run.sh."; exit 1; }
+          bash Scripts/AgentNotify/tests/run.sh 2>&1 | tee "$RUNNER_TEMP/agentnotify-run.log"
+          grep -Eq 'FAIL:[[:space:]]*0[[:space:]]*$' "$RUNNER_TEMP/agentnotify-run.log"
+
       - name: Security pattern checks
         shell: bash
         run: |
@@ -785,9 +799,13 @@ jobs:
           if-no-files-found: ignore
 
   powershell-tests-pwsh7:
-    name: PowerShell tests (PowerShell 7+)
+    name: PowerShell tests (PowerShell 7+) shard ${{ matrix.shard }}
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -811,7 +829,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.psmodpath.outputs.modulePath }}
-          key: psmodules-${{ runner.os }}-pwsh7-${{ hashFiles('Scripts/Utils/Quality/Install-PowerShellQualityModules.ps1') }}
+          key: psmodules-${{ runner.os }}-pwsh7-shard${{ matrix.shard }}-${{ hashFiles('Scripts/Utils/Quality/Install-PowerShellQualityModules.ps1') }}
           restore-keys: |
             psmodules-${{ runner.os }}-pwsh7-
 
@@ -819,9 +837,11 @@ jobs:
         shell: pwsh
         run: ./Scripts/Utils/Quality/Install-PowerShellQualityModules.ps1 -Modules Pester
 
-      - name: Run Pester suite under PowerShell 7+
+      - name: Run Pester suite under PowerShell 7+ (shard ${{ matrix.shard }})
         shell: pwsh
         timeout-minutes: 20
+        env:
+          PWSH7_SHARD: ${{ matrix.shard }}
         run: |
           $ErrorActionPreference = "Stop"
           $start = Get-Date
@@ -830,7 +850,68 @@ jobs:
             if (-not (Test-Path -Path $pesterGateScript -PathType Leaf)) {
               throw "E_CI_PESTER_GATE_SCRIPT_MISSING: Pester quality gate script not found at '$pesterGateScript'."
             }
-            & $pesterGateScript -TestPath "Tests" -OutputVerbosity None -DiagnosticsPrefix "PS7+ Pester" -TestResultOutputPath "testresults-pwsh7.xml"
+            # Two balanced shards (weights from testresults-pwsh7.xml run
+            # 49031638010, adjusted for the GitExperience exclusion, the
+            # AgentNotify Linux move, PrePushHook harness reuse, and the
+            # ScriptSafetyConventions prefilters; ~110s Pester per shard).
+            # GitExperience.Tests.ps1 is excluded here only: git-experience.yml
+            # already executes it on ubuntu/macos/windows pwsh and windows
+            # powershell. The union-coverage policy test pins these lists:
+            # shard1 + shard2 must equal every *.Tests.ps1 file under Tests/
+            # except that one file, with no overlap.
+            $shard1TestPaths = @(
+              "Tests/Devcontainer/Devcontainer-Config.Tests.ps1",
+              "Tests/Scoop/ScoopBackup.Tests.ps1",
+              "Tests/Scoop/ScoopUpdate.Tests.ps1",
+              "Tests/Utils/AgentNotify.Tests.ps1",
+              "Tests/Utils/BackupDxMessaging.Tests.ps1",
+              "Tests/Utils/BackupHostStateRemediation.Tests.ps1",
+              "Tests/Utils/BackupSecretHygiene.Tests.ps1",
+              "Tests/Utils/CanonicalJsonHelpers.Tests.ps1",
+              "Tests/Utils/CompatibilityHelpers.Tests.ps1",
+              "Tests/Utils/Install-PowerShellQualityModules.Tests.ps1",
+              "Tests/Utils/Invoke-FullValidation.Tests.ps1",
+              "Tests/Utils/Invoke-PreCommitWithRecovery.Tests.ps1",
+              "Tests/Utils/Invoke-ShellQualityChecks.Tests.ps1",
+              "Tests/Utils/Invoke-WindowsLanguageChecks.Tests.ps1",
+              "Tests/Utils/PreCommitPrePushValidationHook.Tests.ps1",
+              "Tests/Utils/PrePushHook.Tests.ps1",
+              "Tests/Utils/Remove-BOM.Tests.ps1",
+              "Tests/Utils/Run-PreCommitValidation.ArrayShape.Tests.ps1",
+              "Tests/Utils/Run-PreCommitValidation.NativeQualityRestage.Tests.ps1",
+              "Tests/Utils/WindowsPowerShell51RuntimeSmoke.Tests.ps1"
+            )
+            $shard2TestPaths = @(
+              "Tests/Devcontainer/Initialize-DevcontainerHost.Tests.ps1",
+              "Tests/Devcontainer/Post-Create.Tests.ps1",
+              "Tests/GitHub/Get-UnresolvedPRComments.Tests.ps1",
+              "Tests/Powershell/ProfileStartup.Tests.ps1",
+              "Tests/Scoop/Invoke-ScoopHealthCheck.Tests.ps1",
+              "Tests/Scoop/ScoopRestoreMozillaPolicies.Tests.ps1",
+              "Tests/Update/Update.Tests.ps1",
+              "Tests/Utils/CompatibilityConventions.Tests.ps1",
+              "Tests/Utils/DiagnosticsHelpers.Tests.ps1",
+              "Tests/Utils/Format-PowerShellFiles.Tests.ps1",
+              "Tests/Utils/GitHookRegistrationHelpers.Tests.ps1",
+              "Tests/Utils/HookFastToolResolver.Tests.ps1",
+              "Tests/Utils/HookTimeout.Tests.ps1",
+              "Tests/Utils/Invoke-GitPushWithUpstream.Tests.ps1",
+              "Tests/Utils/Invoke-NativeQualityChecks.Tests.ps1",
+              "Tests/Utils/Invoke-PreCommitAutoRepair.Tests.ps1",
+              "Tests/Utils/KomorebiProfileHelpers.Tests.ps1",
+              "Tests/Utils/LlmHarness.Tests.ps1",
+              "Tests/Utils/PreCommitCliHelpers.Tests.ps1",
+              "Tests/Utils/Run-PreCommitValidation.FastLocal.Tests.ps1",
+              "Tests/Utils/Run-PreCommitValidation.GitRoot.Tests.ps1",
+              "Tests/Utils/ScriptSafetyConventions.Tests.ps1",
+              "Tests/Utils/StrictModeHelpers.Tests.ps1",
+              "Tests/WindowsTerminal/Settings.Tests.ps1",
+              "Tests/WinGet/WinGetUpdate.Tests.ps1"
+            )
+            if ($env:PWSH7_SHARD -eq "1") { $pwsh7TestPaths = $shard1TestPaths }
+            elseif ($env:PWSH7_SHARD -eq "2") { $pwsh7TestPaths = $shard2TestPaths }
+            else { throw "E_CI_PWSH7_SHARD_UNEXPECTED: PWSH7_SHARD='$($env:PWSH7_SHARD)'; expected '1' or '2'." }
+            & $pesterGateScript -TestPath $pwsh7TestPaths -OutputVerbosity None -DiagnosticsPrefix "PS7+ Pester" -TestResultOutputPath "testresults-pwsh7-shard$($env:PWSH7_SHARD).xml"
           } finally {
             $elapsedSeconds = [int]([Math]::Round(((Get-Date) - $start).TotalSeconds, 0))
             Write-Host "PowerShell 7+ Pester duration: $elapsedSeconds seconds"
@@ -840,8 +921,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pester-pwsh7
-          path: testresults-pwsh7.xml
+          name: pester-pwsh7-shard${{ matrix.shard }}
+          path: testresults-pwsh7-shard${{ matrix.shard }}.xml
           if-no-files-found: ignore
 
   validation-summary:
