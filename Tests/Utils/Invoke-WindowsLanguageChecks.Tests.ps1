@@ -183,6 +183,16 @@ Describe "Test-AutoHotkeyRequiresV2Directive" {
     }
 }
 
+Describe "AutoCenterFocus startup" {
+    It "uses screen coordinates for the mouse without an unsupported window target" {
+        $path = Join-Path -Path $script:repoRoot -ChildPath "Scripts/AutoHotKey/AutoCenterFocus.ahk"
+        $source = [System.IO.File]::ReadAllText($path)
+        # /Validate parses calls but does not check their arguments at startup.
+        $source | Should -Match '(?m)^\s*CoordMode\b\s*\(?\s*["'']Mouse["'']\s*,\s*["'']Screen["'']'
+        $source | Should -Not -Match '(?m)^\s*CoordMode\b\s*\(?\s*["'']Win(?:dow)?["'']'
+    }
+}
+
 Describe "Convert-CapturedTextToLines" {
     It "normalizes captured text consistently: <Case>" -TestCases @(
         @{

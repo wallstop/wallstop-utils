@@ -2,8 +2,8 @@
 
 SendMode("Input")
 SetWorkingDir(A_ScriptDir)
+; WinGetPos already returns screen coordinates. Use the same space for the mouse.
 CoordMode("Mouse", "Screen")
-CoordMode("Win", "Screen")
 
 global lastActiveWindow := ""
 

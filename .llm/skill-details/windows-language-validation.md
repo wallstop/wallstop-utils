@@ -39,6 +39,12 @@ If a config snapshot repair maps to `Scripts/AutoHotKey/<name>.ahk` with unstage
 
 Keep runtime probing order deterministic and preserve explicit stdout/stderr capture for reliable headless execution diagnostics.
 
+AutoHotkey v2 `/Validate` can pass even when a startup call has an invalid argument.
+Where safe, run a hidden, time-bounded probe containing only the initialization statements under test.
+Omit timers, hotkeys, and desktop interaction. Hotkeys can register when the script loads.
+For example, `WinGetPos` already returns screen coordinates. Use `CoordMode("Mouse", "Screen")`
+for mouse coordinates. `Win` is an invalid `CoordMode` target.
+
 ## Nightly Deep-Lane Coverage
 
 Retain full-repository Windows validation in nightly/manual deep lanes.
