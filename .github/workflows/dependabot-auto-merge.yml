@@ -1,17 +1,11 @@
 name: Dependabot auto-merge
 
-# Zero-touch Dependabot updates: enable squash auto-merge on every
-# Dependabot pull request so it lands as soon as the required status
-# checks pass. Branch protection/rulesets (not this workflow) decide
-# which checks gate the merge; see .llm/context.md rule 10.
-#
-# pull_request_target is deliberate: Dependabot-triggered pull_request
-# workflows run with a read-only GITHUB_TOKEN that cannot enable
-# auto-merge. This workflow never checks out or executes PR-head code;
-# the PR URL reaches the shell only through an environment variable.
+# Use the default branch workflow after validation. This job only reads GitHub
+# metadata. It never checks out PR code or consumes artifacts from the run.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: ["Script Quality"]
+    types: [completed]
 
 permissions:
   contents: write
@@ -20,11 +14,36 @@ permissions:
 jobs:
   enable-auto-merge:
     name: Enable auto-merge for Dependabot PRs
-    if: ${{ github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' }}
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Enable auto-merge (squash)
+      - name: Confirm the current PR and enable squash auto-merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          # workflow_run.pull_requests can be empty. Look up the open PR and
+          # verify the author, repository and current head before merging.
+          match="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f "base=$BASE_BRANCH" -f "head=$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" \
+            --jq '[.[] | select(.user.login == "dependabot[bot]" and .draft == false and .head.repo.id != null and .head.repo.id == .base.repo.id)] |
+              if length == 1 then .[0] | [.number, .head.sha] | @tsv else empty end')"
+          if [[ -z "$match" ]]; then
+            echo "No unique eligible Dependabot pull request remains open."
+            exit 0
+          fi
+          IFS=$'\t' read -r number current_sha <<< "$match"
+          if [[ "$current_sha" != "$HEAD_SHA" ]]; then
+            echo "The pull request changed after validation. Waiting for the new run."
+            exit 0
+          fi
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$number"
