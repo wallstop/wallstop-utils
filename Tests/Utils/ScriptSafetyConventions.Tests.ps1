@@ -5151,13 +5151,27 @@ Describe "SHA-pinned dependency conventions" {
         )
         $autoMerge = (Get-Content -Path $autoMergePath -Raw) -replace "`r", ''
 
-        $autoMerge | Should -Match 'pull_request_target' -Because 'Dependabot pull_request workflows run with a read-only token that cannot enable auto-merge; pull_request_target provides the required write token.'
-        $autoMerge | Should -Match "github\.actor\s*==\s*'dependabot\[bot\]'" -Because 'Auto-merge must only be enabled for Dependabot-authored PRs.'
-        $autoMerge | Should -Match 'gh pr merge --auto --squash' -Because 'Dependabot PRs must auto-merge (squash) once required checks pass.'
-        $autoMerge | Should -Match '(?m)^\s*contents:\s*write\s*$' -Because 'Enabling auto-merge requires contents: write.'
-        $autoMerge | Should -Match '(?m)^\s*pull-requests:\s*write\s*$' -Because 'Enabling auto-merge requires pull-requests: write.'
-        $autoMerge | Should -Not -Match 'actions/checkout' -Because 'The auto-merge workflow runs in the pull_request_target base context and must never check out or execute PR-head code.'
-        $autoMerge | Should -Match '\$PR_URL' -Because 'The PR URL must reach the shell via an environment variable, not direct template interpolation into the run script.'
+        $autoMerge | Should -Not -Match '(?m)^\s*pull_request_target\s*:' -Because 'GitHub blocked this trigger in the public repository.'
+        $autoMerge | Should -Match 'workflow_run:\s+workflows:\s+\["Script Quality"\]\s+types:\s+\[completed\]'
+        $autoMerge | Should -Match "workflow_run\.event\s*==\s*'pull_request'"
+        $autoMerge | Should -Match "workflow_run\.conclusion\s*==\s*'success'"
+        $autoMerge | Should -Match "workflow_run\.actor\.login\s*==\s*'dependabot\[bot\]'"
+        $autoMerge | Should -Match 'workflow_run\.head_repository\.full_name\s*==\s*github\.repository'
+        $autoMerge | Should -Match "startsWith\(\s*github\.event\.workflow_run\.head_branch,\s*'dependabot/'\s*\)"
+        $autoMerge | Should -Match 'HEAD_BRANCH:\s*\$\{\{\s*github\.event\.workflow_run\.head_branch\s*\}\}'
+        $autoMerge | Should -Match 'HEAD_SHA:\s*\$\{\{\s*github\.event\.workflow_run\.head_sha\s*\}\}'
+        $autoMerge | Should -Match 'BASE_BRANCH:\s*\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}'
+        $autoMerge | Should -Not -Match 'github\.event\.workflow_run\.pull_requests' -Because 'The run can omit the associated PRs.'
+        $autoMerge | Should -Match 'state=open\s+-f "base=\$BASE_BRANCH"\s+-f "head=\$GITHUB_REPOSITORY_OWNER:\$HEAD_BRANCH"'
+        $autoMerge | Should -Match '\.user\.login == "dependabot\[bot\]" and \.draft == false'
+        $autoMerge | Should -Match '\.head\.repo\.id == \.base\.repo\.id'
+        $autoMerge | Should -Match 'if length == 1 then'
+        $autoMerge | Should -Match 'if \[\[ "\$current_sha" != "\$HEAD_SHA" \]\]; then[\s\S]*?exit 0'
+        $autoMerge | Should -Match 'gh pr merge --auto --squash --match-head-commit "\$HEAD_SHA" --repo "\$GITHUB_REPOSITORY" "\$number"'
+        $autoMerge | Should -Match '(?m)^\s*contents:\s*write\s*$'
+        $autoMerge | Should -Match '(?m)^\s*pull-requests:\s*write\s*$'
+        $autoMerge | Should -Not -Match 'actions/checkout|actions/download-artifact|--admin' -Because 'This privileged workflow handles metadata only.'
+        $autoMerge.Substring($autoMerge.IndexOf("run: |")) | Should -Not -Match '\$\{\{' -Because 'Pass event fields via environment variables.'
     }
 }
 
