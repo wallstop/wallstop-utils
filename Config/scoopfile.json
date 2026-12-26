@@ -39,8 +39,7 @@
       "Info": "",
       "Name": "aws",
       "Source": "main",
-      "Updated": "2026-12-11T20:20:09.725892-08:00",
-      "Version": "2.43.7"
+      "Version": "2.44.7"
     },
     {
       "Info": "",
@@ -53,8 +52,7 @@
       "Info": "",
       "Name": "bazel",
       "Source": "main",
-      "Updated": "2026-11-19T23:32:10.2496264-08:00",
-      "Version": "9.3.3"
+      "Version": "9.4.0"
     },
     {
       "Info": "",
@@ -74,8 +72,7 @@
       "Info": "",
       "Name": "bun",
       "Source": "main",
-      "Updated": "2026-11-19T23:32:33.5255663-08:00",
-      "Version": "1.4.5"
+      "Version": "1.5.0"
     },
     {
       "Info": "",
@@ -95,8 +92,7 @@
       "Info": "",
       "Name": "calibre",
       "Source": "extras",
-      "Updated": "2026-12-03T23:32:20.554824-08:00",
-      "Version": "9.20.0"
+      "Version": "9.21.0"
     },
     {
       "Info": "",
@@ -109,29 +105,25 @@
       "Info": "",
       "Name": "chatgpt",
       "Source": "extras",
-      "Updated": "2026-10-29T23:33:37.9882484-07:00",
-      "Version": "26.1027.3384.0"
+      "Version": "26.1218.6710.0"
     },
     {
       "Info": "",
       "Name": "cmake",
       "Source": "main",
-      "Updated": "2026-11-19T23:33:08.3350473-08:00",
-      "Version": "4.5.1"
+      "Version": "4.5.2"
     },
     {
       "Info": "",
       "Name": "curl",
       "Source": "main",
-      "Updated": "2026-12-09T23:31:52.3430369-08:00",
-      "Version": "8.24.0_1"
+      "Version": "8.24.0_4"
     },
     {
       "Info": "",
       "Name": "cursor",
       "Source": "extras",
-      "Updated": "2026-12-11T20:20:29.7894307-08:00",
-      "Version": "3.34.8"
+      "Version": "3.36.4"
     },
     {
       "Info": "",
@@ -144,8 +136,7 @@
       "Info": "",
       "Name": "delta",
       "Source": "main",
-      "Updated": "2026-12-06T23:31:01.1936725-08:00",
-      "Version": "0.23.0"
+      "Version": "0.25.0"
     },
     {
       "Info": "",
@@ -158,8 +149,7 @@
       "Info": "",
       "Name": "deno",
       "Source": "main",
-      "Updated": "2026-12-09T23:31:54.5432593-08:00",
-      "Version": "2.9.9"
+      "Version": "2.9.10"
     },
     {
       "Info": "",
@@ -172,8 +162,7 @@
       "Info": "",
       "Name": "fancontrol",
       "Source": "extras",
-      "Updated": "2026-12-07T23:31:37.5390286-08:00",
-      "Version": "288"
+      "Version": "291"
     },
     {
       "Info": "",
@@ -193,8 +182,7 @@
       "Info": "",
       "Name": "foobar2000",
       "Source": "extras",
-      "Updated": "2026-11-16T23:32:22.0799905-08:00",
-      "Version": "2.26.3"
+      "Version": "2.26.5"
     },
     {
       "Info": "",
@@ -214,8 +202,7 @@
       "Info": "",
       "Name": "gh",
       "Source": "main",
-      "Updated": "2026-12-11T20:20:30.784018-08:00",
-      "Version": "2.107.0"
+      "Version": "2.108.0"
     },
     {
       "Info": "",
@@ -228,8 +215,7 @@
       "Info": "",
       "Name": "github",
       "Source": "extras",
-      "Updated": "2026-12-11T20:21:01.5719859-08:00",
-      "Version": "4.0.0"
+      "Version": "4.0.1"
     },
     {
       "Info": "",
@@ -249,8 +235,7 @@
       "Info": "",
       "Name": "googlechrome",
       "Source": "extras",
-      "Updated": "2026-12-08T23:33:22.131191-08:00",
-      "Version": "159.0.8154.59"
+      "Version": "159.0.8154.113"
     },
     {
       "Info": "",
@@ -277,8 +262,7 @@
       "Info": "",
       "Name": "hadolint",
       "Source": "main",
-      "Updated": "2026-12-07T23:31:39.3608843-08:00",
-      "Version": "2.16.1"
+      "Version": "2.17.0"
     },
     {
       "Info": "",
@@ -291,8 +275,7 @@
       "Info": "",
       "Name": "imageglass",
       "Source": "extras",
-      "Updated": "2026-09-15T23:35:03.4309814-07:00",
-      "Version": "10.0.6.906"
+      "Version": "10.1.0.1221"
     },
     {
       "Info": "",
@@ -305,8 +288,7 @@
       "Info": "",
       "Name": "just",
       "Source": "main",
-      "Updated": "2026-10-16T09:56:01.8568379-07:00",
-      "Version": "1.59.0"
+      "Version": "1.60.0"
     },
     {
       "Info": "",
@@ -326,15 +308,13 @@
       "Info": "",
       "Name": "lazygit",
       "Source": "extras",
-      "Updated": "2026-12-06T23:31:02.0657844-08:00",
-      "Version": "0.67.0"
+      "Version": "0.69.0"
     },
     {
       "Info": "",
       "Name": "libreoffice",
       "Source": "extras",
-      "Updated": "2026-11-12T23:36:56.7870574-08:00",
-      "Version": "26.8.3"
+      "Version": "26.8.4"
     },
     {
       "Info": "",
@@ -389,29 +369,25 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Updated": "2026-12-09T23:32:02.4410194-08:00",
-      "Version": "2026.12.6"
+      "Version": "2026.12.18"
     },
     {
       "Info": "",
       "Name": "mobaxterm",
       "Source": "extras",
-      "Updated": "2026-10-25T23:32:40.8754421-07:00",
-      "Version": "26.6"
+      "Version": "26.7"
     },
     {
       "Info": "",
       "Name": "mp3tag",
       "Source": "extras",
-      "Updated": "2026-11-06T23:35:14.9606303-08:00",
-      "Version": "3.37"
+      "Version": "3.37.2"
     },
     {
       "Info": "",
       "Name": "msys2",
       "Source": "main",
-      "Updated": "2026-11-20T23:34:43.380675-08:00",
-      "Version": "2026-11-20"
+      "Version": "2026-12-16"
     },
     {
       "Info": "",
@@ -445,8 +421,7 @@
       "Info": "",
       "Name": "obsidian",
       "Source": "extras",
-      "Updated": "2026-11-14T23:31:38.5096067-08:00",
-      "Version": "1.15.1"
+      "Version": "1.16.2"
     },
     {
       "Info": "",
@@ -473,8 +448,7 @@
       "Info": "",
       "Name": "opencode-desktop",
       "Source": "extras",
-      "Updated": "2026-12-09T23:32:08.4561611-08:00",
-      "Version": "2.5.1"
+      "Version": "2.6.7"
     },
     {
       "Info": "",
@@ -487,22 +461,19 @@
       "Info": "",
       "Name": "pandoc",
       "Source": "main",
-      "Updated": "2026-11-12T23:36:59.0193513-08:00",
-      "Version": "3.14"
+      "Version": "3.15"
     },
     {
       "Info": "",
       "Name": "php",
       "Source": "main",
-      "Updated": "2026-11-19T23:36:49.814125-08:00",
-      "Version": "8.6.0"
+      "Version": "8.6.1"
     },
     {
       "Info": "",
       "Name": "pipx",
       "Source": "main",
-      "Updated": "2026-12-11T20:23:20.8838612-08:00",
-      "Version": "1.21.1"
+      "Version": "1.22.0"
     },
     {
       "Info": "",
@@ -571,8 +542,7 @@
       "Info": "",
       "Name": "rust",
       "Source": "main",
-      "Updated": "2026-11-27T23:46:53.2456965-08:00",
-      "Version": "1.100.1"
+      "Version": "1.101.0"
     },
     {
       "Info": "",
@@ -599,8 +569,7 @@
       "Info": "",
       "Name": "signal",
       "Source": "extras",
-      "Updated": "2026-12-11T20:23:25.3769905-08:00",
-      "Version": "8.38.0"
+      "Version": "8.39.3"
     },
     {
       "Info": "",
@@ -641,8 +610,7 @@
       "Info": "",
       "Name": "typescript",
       "Source": "main",
-      "Updated": "2026-09-06T17:56:13.2445967-07:00",
-      "Version": "7.0.2"
+      "Version": "7.1.2"
     },
     {
       "Info": "",
@@ -655,8 +623,7 @@
       "Info": "",
       "Name": "uv",
       "Source": "main",
-      "Updated": "2026-12-11T20:23:31.0109239-08:00",
-      "Version": "0.13.14"
+      "Version": "0.14.0"
     },
     {
       "Info": "",
@@ -696,15 +663,13 @@
       "Info": "",
       "Name": "windows-terminal",
       "Source": "extras",
-      "Updated": "2026-11-10T23:35:00.3383613-08:00",
-      "Version": "1.25.3131.0"
+      "Version": "1.25.3551.0"
     },
     {
       "Info": "",
       "Name": "winsw",
       "Source": "main",
-      "Updated": "2026-11-29T23:32:44.3185888-08:00",
-      "Version": "2.14.2"
+      "Version": "2.15.0"
     },
     {
       "Info": "",
@@ -724,8 +689,7 @@
       "Info": "",
       "Name": "yt-dlp",
       "Source": "main",
-      "Updated": "2026-12-05T23:31:29.9619333-08:00",
-      "Version": "2026.12.06"
+      "Version": "2026.12.12"
     }
   ],
   "buckets": [
