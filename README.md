@@ -160,6 +160,12 @@ setup, adapter mapping, and tuning guide.
 
 ### Scheduled Backup (Windows Task Scheduler)
 
+The PowerShell backup runs the Scoop and WinGet update steps and saves configuration
+changes in local Git snapshots. It leaves `main` free of backup commits. Review
+the changes you want to share in a separate PR. See
+[Review a local backup](docs/operator-runbooks/backup-host-state.md#review-a-local-backup)
+for inspection, private export and recovery.
+
 Use explicit unattended mode for non-interactive scheduled runs:
 
 ```powershell
@@ -182,8 +188,8 @@ pwsh -NoLogo -NoProfile -File .\Scripts\Backup.ps1
 Safety notes:
 
 - Unattended mode bypasses hook verification only for backup commit (`git commit --no-verify`).
-- Backup still enforces clean preflight, managed scope checks, pull-before-mutate, branch assertions, and post-push clean checks.
-- Pre-existing changes under the managed `Config/` path are preserved through the pull and regenerated before the managed backup commit; changes outside `Config/` still fail preflight and are never auto-committed.
+- Backup requires a fast-forwardable `main` matching the upstream commit. Snapshots use detached worktrees and local refs under `refs/wallstop/backups/`.
+- Pre-existing edits under `Config/` stay in the source checkout and are excluded from snapshots. Changes outside `Config/` fail preflight.
 - Before staging/commit, backup redacts known secret fields in changed `Config/` text outputs and fails with `E_BACKUP_SECRET_SCAN_FAILED` if unknown high-confidence secret patterns remain.
 
 **macOS:**

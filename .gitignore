@@ -29,8 +29,14 @@ Extensions/**/.npm-cache/
 Extensions/**/dist/
 
 # Machine-generated ML runtime/cache state (e.g. ~278MB libnccl binaries), not user configuration.
-# Committing these strands the entire backup push: GitHub rejects blobs over 100MiB.
+# Keep large generated blobs out of snapshots and review branches.
 Config/.config/vllm/
+
+# Local installation identifiers, telemetry and timestamped editor recovery files.
+Config/.config/ludo/install_id
+Config/.config/ludo/telemetry-*
+Config/.config/opencode/*.json.bak-*
+Config/.config/opencode/*.json.workaround-*
 
 # Local agent planning and progress artifacts.
 /GOAL.md
