@@ -470,9 +470,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 6
     env:
-      AHK_RUNTIME_VERSION: "2.0.19"
-      AHK_RUNTIME_ZIP_SHA256: "4e0d0e65655066a646a210951320feaef0729a3597177131adaec4066bef5869"
-      AHK_RUNTIME_EXE_SHA256: "3880f9ec464dfe78c16bbd8b9f30560227154c292280337346a30c8fd92871fe"
+      AHK_RUNTIME_VERSION: "2.0.35"
+      AHK_RUNTIME_ZIP_SHA256: "d7f5b40cfadcdab20cf3f1534d0a27bc7cc1a269731e4c4dad8525ca018f1e45"
+      AHK_RUNTIME_EXE_SHA256: "e4177faaf1e41bf75e1bb6ad16ad89707e8c540d980ea5b2e1c4f0121958bc06"
 
     steps:
       - name: Checkout
@@ -628,9 +628,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     env:
-      AHK_RUNTIME_VERSION: "2.0.19"
-      AHK_RUNTIME_ZIP_SHA256: "4e0d0e65655066a646a210951320feaef0729a3597177131adaec4066bef5869"
-      AHK_RUNTIME_EXE_SHA256: "3880f9ec464dfe78c16bbd8b9f30560227154c292280337346a30c8fd92871fe"
+      AHK_RUNTIME_VERSION: "2.0.35"
+      AHK_RUNTIME_ZIP_SHA256: "d7f5b40cfadcdab20cf3f1534d0a27bc7cc1a269731e4c4dad8525ca018f1e45"
+      AHK_RUNTIME_EXE_SHA256: "e4177faaf1e41bf75e1bb6ad16ad89707e8c540d980ea5b2e1c4f0121958bc06"
 
     steps:
       - name: Checkout

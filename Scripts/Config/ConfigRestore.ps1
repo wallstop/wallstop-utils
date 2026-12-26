@@ -3,6 +3,7 @@ $ErrorActionPreference = "Stop"
 
 $baseDirectory = (Resolve-Path -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath "..") -ErrorAction Stop).Path
 $baseDirectory = (Resolve-Path -LiteralPath (Join-Path -Path $baseDirectory -ChildPath "..") -ErrorAction Stop).Path
+. (Join-Path -Path $baseDirectory -ChildPath "Scripts/Utils/Common/CompatibilityHelpers.ps1")
 
 Push-Location -LiteralPath $baseDirectory
 try {
@@ -32,8 +33,17 @@ try {
         $backupItems.Count
     )
 
+    # Direct .config restores must preserve local edits too. Register sign-in separately.
+    . (Join-Path -Path $baseDirectory -ChildPath "Scripts/AutoHotKey/AutoHotkeyProfile.ps1")
+    $managedNames = @(Get-AutoHotkeySignInEntries | ForEach-Object { $_.FileName })
+    if (Test-IsWindowsPlatform) {
+        $rollbackRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath "wallstop-utils/backups/AutoHotKey"
+        Restore-AutoHotkeyFiles -SnapshotDirectory $backupDir -ConfigDirectory $configDir -BackupRoot $rollbackRoot
+    }
+
     try {
         foreach ($backupItem in $backupItems) {
+            if ($backupItem.Name -in $managedNames) { continue }
             Copy-Item -LiteralPath $backupItem.FullName -Destination $configDir -Recurse -Force
         }
         Write-Host ".config directory restored from backup successfully." -ForegroundColor Green

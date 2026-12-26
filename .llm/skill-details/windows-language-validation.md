@@ -23,6 +23,12 @@ pwsh -NoLogo -NoProfile -File Scripts/Utils/Quality/Invoke-WindowsLanguageChecks
 
 `-Fix` may insert a missing v2 directive only when no v1 markers are present. For managed config snapshots, it may refresh `Config/.config/<name>.ahk` from the same-named validated `Scripts/AutoHotKey/<name>.ahk` source. Arbitrary v1-to-v2 migration remains an explicit code change.
 
+For each sign-in script listed by `Get-ManagedAutoHotkeyScripts`, edit the source under
+`Scripts/AutoHotKey/` and commit its byte-identical `Config/.config/` snapshot in the same change.
+`-Fix` leaves differences between two valid v2 files untouched. Run
+`Tests/Utils/BackupHostStateRemediation.Tests.ps1` through the Pester quality gate to check parity
+and restore behavior. Keep sign-in registration opt-in for all other scripts.
+
 ## Pre-Hook Safe Auto-Repair
 
 When `pwsh` is available, `.githooks/pre-commit` runs `Scripts/Utils/Quality/Invoke-PreCommitAutoRepair.ps1` before pre-commit execution. This pass is staged-target scoped, uses `Invoke-WindowsLanguageChecks.ps1 -TargetFiles <paths> -Fix -StaticOnly`, and restages only files it repaired.
