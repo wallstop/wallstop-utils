@@ -49,8 +49,18 @@ function Invoke-GitPushCommand {
 
     $stderrPath = [System.IO.Path]::GetTempFileName()
     try {
-        $output = @(& $GitExecutable -C $RepositoryRoot @Arguments 2> $stderrPath)
-        $exitCode = $LASTEXITCODE
+        # Windows PowerShell treats even redirected native stderr as an error
+        # record. A new sync branch has no upstream yet, and successful pushes
+        # also write to stderr. Let the caller classify the actual Git exit code.
+        $previousPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = "Continue"
+            $output = @(& $GitExecutable -C $RepositoryRoot @Arguments 2> $stderrPath)
+            $exitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousPreference
+        }
         $stderr = Read-RedirectedProcessText -Path $stderrPath
     }
     finally {

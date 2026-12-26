@@ -780,6 +780,7 @@ jobs:
             $winPs51TestPaths = @(
               "Tests/Utils/WindowsPowerShell51RuntimeSmoke.Tests.ps1",
               "Tests/Utils/BackupSnapshot.Tests.ps1",
+              "Tests/Utils/PortableSettingsSync.Tests.ps1",
               "Tests/Utils/CompatibilityHelpers.Tests.ps1",
               "Tests/Utils/CompatibilityConventions.Tests.ps1",
               "Tests/Utils/Install-PowerShellQualityModules.Tests.ps1",
@@ -891,6 +892,7 @@ jobs:
               "Tests/Scoop/ScoopRestoreMozillaPolicies.Tests.ps1",
               "Tests/Update/Update.Tests.ps1",
               "Tests/Utils/BackupSnapshot.Tests.ps1",
+              "Tests/Utils/PortableSettingsSync.Tests.ps1",
               "Tests/Utils/CompatibilityConventions.Tests.ps1",
               "Tests/Utils/DiagnosticsHelpers.Tests.ps1",
               "Tests/Utils/Format-PowerShellFiles.Tests.ps1",

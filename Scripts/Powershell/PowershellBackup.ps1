@@ -1,3 +1,5 @@
+param([switch]$PreserveHostProfile)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 $operatorRunbookUrl = "https://github.com/wallstop/wallstop-utils/blob/main/docs/operator-runbooks/backup-host-state.md"
@@ -46,6 +48,9 @@ function Assert-PowerShellProfileBackupPortability {
     }
 
     if ($violations.Count -gt 0) {
+        if ($PreserveHostProfile) {
+            throw "E_POWERSHELL_BACKUP_PROFILE_PORTABILITY: Keeping the live '$ProfileName' profile unchanged during one-way sync. Skipping this export."
+        }
         # Self-heal host-side drift from the validated repository profile (the same repair the
         # operator runbook prescribes manually, mirroring the managed AutoHotkey snapshot
         # self-heal) so a drifted profile cannot fail every future daily backup. The previous

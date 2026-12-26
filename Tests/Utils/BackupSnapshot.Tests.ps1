@@ -100,6 +100,23 @@ if ($env:BACKUP_FIXTURE_SCENARIO -eq "Guard") {
 if ($env:BACKUP_FIXTURE_SCENARIO -eq "Partial") { throw "synthetic failure" }
 '@
         [System.IO.File]::WriteAllText((Join-Path -Path $source -ChildPath "Scripts/Config/ConfigBackup.ps1"), $generator)
+        $profileStep = @'
+param([switch]$PreserveHostProfile)
+if ($env:BACKUP_FIXTURE_SCENARIO -eq "Sync") { Write-Host "Preserve profile = $PreserveHostProfile" }
+'@
+        [System.IO.File]::WriteAllText((Join-Path -Path $source -ChildPath "Scripts/Powershell/PowershellBackup.ps1"), $profileStep)
+        foreach ($path in @("PowerToys/PowerToysBackup.ps1", "WinGet/WinGetUpdate.ps1")) {
+            $failure = 'if ($env:BACKUP_FIXTURE_SCENARIO -eq "Sync") { throw "synthetic failure" }'
+            [System.IO.File]::WriteAllText((Join-Path -Path $source -ChildPath "Scripts/$path"), $failure)
+        }
+        $publish = @'
+param([string]$SnapshotRoot, [string]$BaseCommit, [string[]]$SuccessfulSteps, [switch]$Publish)
+if (-not $Publish -or $BaseCommit -notmatch '^[a-f0-9]{40}$' -or
+    -not (Test-Path -LiteralPath (Join-Path -Path $SnapshotRoot -ChildPath "Config/captured.txt"))) { throw "Bad handoff" }
+Write-Host "Exported = $($SuccessfulSteps -join ',')"
+throw "E_FIXTURE_SYNC_FAILURE"
+'@
+        [System.IO.File]::WriteAllText((Join-Path -Path $source -ChildPath "Scripts/Sync-PortableSettings.ps1"), $publish)
         $checker = Join-Path -Path $source -ChildPath "Scripts/Utils/Quality/Invoke-WindowsLanguageChecks.ps1"
         [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($checker))
         [System.IO.File]::WriteAllText($checker, "exit 1")
@@ -108,7 +125,7 @@ if ($env:BACKUP_FIXTURE_SCENARIO -eq "Partial") { throw "synthetic failure" }
         [System.IO.File]::WriteAllText((Join-Path -Path $config -ChildPath "existing.txt"), "original")
         Invoke-FixtureGit $source @("add", "--", ".gitignore", "Scripts", "Config")
         Invoke-FixtureGit $source @("commit", "-q", "-m", "fixture")
-        $base = Invoke-FixtureGit $source @("rev-parse", "HEAD")
+        $script:base = Invoke-FixtureGit $source @("rev-parse", "HEAD")
         Invoke-FixtureGit $source @("clone", "--bare", "--quiet", $source, $remote)
         Invoke-FixtureGit $source @("remote", "add", "origin", $remote)
         Invoke-FixtureGit $remote @("config", "user.name", "Remote Test")
@@ -121,6 +138,20 @@ if ($env:BACKUP_FIXTURE_SCENARIO -eq "Partial") { throw "synthetic failure" }
                 [Environment]::SetEnvironmentVariable($name, $savedGitEnvironment[$name])
             }
         }
+    }
+
+    It "hands off only successful exports after a durable local snapshot, preserving the host and reporting sync failure" {
+        if (-not (Test-IsWindowsPlatform)) { return }
+        Invoke-FixtureGit $source @("config", "--local", "wallstop.portableSync", "example/settings")
+        $result = Invoke-FixtureBackup -ScriptPath $backup -Scenario "Sync"
+        $result.ExitCode | Should -Be 1 -Because $result.Output
+        $result.Output | Should -Match "Preserve profile = True"
+        $result.Output | Should -Match 'Saved local snapshot refs/wallstop/backups/[\s\S]*Exported = ConfigBackup,WindowsTerminalBackup,ScoopBackup\s'
+        $result.Output | Should -Match "E_FIXTURE_SYNC_FAILURE"
+        @(Invoke-FixtureGit $source @("for-each-ref", "refs/wallstop/backups")).Count | Should -Be 1
+        @(Invoke-FixtureGit $remote @("for-each-ref", "refs/wallstop/backups")).Count | Should -Be 0
+        (Invoke-FixtureGit $remote @("rev-parse", "main")) | Should -Be $base
+        (Invoke-FixtureGit $source @("rev-parse", "HEAD")) | Should -Be $base
     }
 
     It "preflights the new upstream scripts before running the first generator" {

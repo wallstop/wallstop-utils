@@ -32,6 +32,25 @@ which rebuilds object members in Ordinal key order recursively while staying a
 byte-identical fixed point of the `pretty-format-json --no-sort-keys` hook. Formatter
 hooks stay order-preserving (`--no-sort-keys`); sorting happens only at the source.
 
+## One-Way Portable Settings Sync
+
+Keep `refs/wallstop/backups/` private. In `Scripts/Sync-PortableSettings.ps1`,
+start a separate worktree at verified upstream main. Apply only approved typed
+preferences from successful exports to existing reviewed files. Never copy
+unrestricted host text, commands or diagnostics. Scan for secrets and verify
+the staged paths and bytes, committed tree and single parent before pushing.
+Reject redirected Git worktrees or indexes. Confirm new Scoop names against
+the anonymous public bucket index. Use the authenticated GitHub login and
+no-reply address for generated commits. Recheck effective origin URLs and push
+options in the publishing worktree after switching branches.
+
+Require the GitHub Actions `Validation summary`. Request squash auto-merge for
+the verified PR head, recheck any pending receipt and compare the merged files
+at a commit reachable from `origin/main`. Preserve checkout edits and live
+settings. Test with `Tests/Utils/PortableSettingsSync.Tests.ps1` and
+`Tests/Utils/BackupSnapshot.Tests.ps1` on Windows PowerShell 5.1 and PowerShell
+7. Use synthetic remotes and inert update steps for integration tests.
+
 ## References
 
 - `.pre-commit-config.yaml`
