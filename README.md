@@ -161,8 +161,11 @@ setup, adapter mapping, and tuning guide.
 ### Scheduled Backup (Windows Task Scheduler)
 
 The PowerShell backup runs the Scoop and WinGet update steps and saves configuration
-changes in local Git snapshots. It leaves `main` free of backup commits. Review
-the changes you want to share in a separate PR. See
+changes in local Git snapshots. It leaves `main` free of backup commits. By
+default, you choose which changes to share in a separate PR. A Windows checkout
+can opt into [automatic portable settings PRs](docs/operator-runbooks/backup-host-state.md#automatic-portable-settings-prs)
+that merge after CI and fast-forward a clean checkout. The PC supplies the
+settings. Sync never runs a restore. See
 [Review a local backup](docs/operator-runbooks/backup-host-state.md#review-a-local-backup)
 for inspection, private export and recovery.
 

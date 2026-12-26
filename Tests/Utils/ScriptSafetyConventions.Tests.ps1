@@ -4009,6 +4009,9 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Match 'Assert-BackupGitTreeCleanPreflight\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-ManagedPathspecs\s+\$managedPathspecs[\s\S]*?Assert-BackupGitBranchOrThrow\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-ExpectedBranch\s+"main"[\s\S]*?Invoke-BackupGitPullWithManagedChanges\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-ManagedPathspecs\s+\$managedPathspecs[\s\S]*?foreach\s*\(\$step\s+in\s+\$applicableSteps\)'
         $backupScript | Should -Match 'worktree\s+add\s+--quiet\s+--detach[\s\S]*?refs/wallstop/backups/[\s\S]*?\$zero\s*=\s*"0"\s*\*\s*40[\s\S]*?update-ref\s+\$ref\s+\$head\[0\]\s+\$zero'
         $backupScript | Should -Match '\$baseCommit\s*=\s*Assert-BackupGitRemoteHeadOrThrow[\s\S]*?\$snapshotWorktree\s*=\s*New-BackupSnapshotWorktree[\s\S]*?\$repositoryRoot\s*=\s*\$snapshotWorktree[\s\S]*?foreach\s*\(\$step\s+in\s+\$applicableSteps\)'
+        $backupScript | Should -Match '\$isUnattendedMode\s+-and\s+\$currentPlatformName\s+-eq\s+"Windows"[\s\S]*?config\s+--local\s+--get\s+wallstop\.portableSync'
+        $backupScript | Should -Match '\$portableSyncEnabled\s+-and\s+\$Name\s+-eq\s+"PowershellBackup"[\s\S]*?"-PreserveHostProfile"'
+        $backupScript | Should -Match 'Save-BackupSnapshot\s+-GitExecutable[\s\S]*?if\s*\(\$portableSyncEnabled\)[\s\S]*?\$_\.Success\s+-and\s+\$_\.Name\s+-in[\s\S]*?Sync-PortableSettings\.ps1[\s\S]*?-SuccessfulSteps\s+\$exported\s+-Publish'
         $backupScript | Should -Match 'W_BACKUP_GIT_COMMIT_RETRY_AUTOFIX'
         $backupScript | Should -Match 'W_BACKUP_UNATTENDED_MODE_ACTIVE'
         $backupScript | Should -Match 'W_BACKUP_GIT_COMMIT_NO_VERIFY'
@@ -4056,12 +4059,22 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Not -Match 'E_BACKUP_GIT_COMMIT_RETRY_LIMIT:[\s\S]*autofix retry attempt\(s\)' -Because "Retry-limit wording must distinguish total attempts from retry count."
     }
 
+    It "keeps public settings commits separate from snapshots and subject to CI" {
+        $driver = Get-Content -LiteralPath (Join-Path -Path $script:repoRoot -ChildPath "Scripts/Sync-PortableSettings.ps1") -Raw
+        $client = Get-Content -LiteralPath (Join-Path -Path $script:repoRoot -ChildPath "Scripts/Utils/Common/PortableSyncGitHub.ps1") -Raw
+        $driver | Should -Match '"worktree",\s*"add",\s*"--quiet",\s*"--detach",\s*\$directory,\s*\$Context\.Base'
+        $driver | Should -Match 'Invoke-BackupSecretHygieneSanitizeKnownSecrets[\s\S]*Find-BackupSecretHygieneUnknownSecretFindings[\s\S]*E_SYNC_BLOBS[\s\S]*E_SYNC_ANCESTRY'
+        $driver | Should -Match 'Scripts/Utils/Quality/Invoke-GitPushWithUpstream\.ps1'
+        $client | Should -Match '"Validation summary"[\s\S]*"--auto",\s*"--squash",\s*"--match-head-commit",\s*\$head'
+        ($driver + $client) | Should -Not -Match 'refs/wallstop/backups/|--admin|--no-verify|--force\b'
+    }
+
     It "captures step output and persists failure reasons into Config/backup-step-failures.json (issue #46)" {
         $backupScript = (Get-Content -Path (Join-Path -Path $script:repoRoot -ChildPath 'Scripts/Backup.ps1') -Raw) -replace "`r", ''
 
         # Step output capture: console-only output is lost on unattended hosts, so the runner must
         # capture it for the persistent artifact while still echoing it for attended runs.
-        $backupScript | Should -Match '\$stepOutput\s*=\s*@\(&\s+\$pwshCommand\s+-NoLogo\s+-NoProfile\s+-File\s+\$scriptPath\s+2>&1' -Because "step output must be captured so failure reasons survive beyond the host console."
+        $backupScript | Should -Match '\$stepOutput\s*=\s*@\(&\s+\$pwshCommand\s+-NoLogo\s+-NoProfile\s+-File\s+\$scriptPath\s+@stepArguments\s+2>&1' -Because "step output must be captured so failure reasons survive beyond the host console."
         $backupScript | Should -Match 'foreach\s+\(\$outputLine\s+in\s+\$stepOutput\)\s*\{\s*Write-Host\s+\$outputLine' -Because "captured output must still be echoed to preserve attended-run visibility."
         $backupScript | Should -Match 'E_BACKUP_STEP_FAILED\(\{0\}\): script ''\{1\}'' at ''\{2\}'' exited with code \{3\}\.' -Because "the step exit-code diagnostic format is relied upon by operators."
         $backupScript | Should -Match 'OutputLines\s*=\s*@\(\$stepOutcome\.OutputLines\)'

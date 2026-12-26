@@ -5,3 +5,7 @@
 # Windows-native batch scripts require CRLF for cmd.exe compatibility.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# whkdrc already contains CRLF in Git. Keep shortcut edits reviewable one
+# line at a time and continue checking for spaces before the line ending.
+Config/.config/whkdrc whitespace=cr-at-eol

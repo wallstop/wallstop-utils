@@ -303,7 +303,7 @@ function Save-BackupSnapshot {
     if ((Get-LastExitCodeOrDefault) -ne 0) {
         throw ("E_BACKUP_SNAPSHOT_SAVE_FAILED: Cannot save '{0}' from '{1}'. outputPreview={2}" -f $ref, $RepositoryRoot, (Get-OutputPreview -OutputLines $output))
     }
-    Write-Host "Saved local snapshot $ref. Review selected changes in a pull request."
+    Write-Host "Saved local snapshot $ref. This recovery point stays local."
 }
 
 function Get-GitStatusLinesOrThrow {
@@ -903,7 +903,9 @@ function Invoke-BackupStep {
     $previousErrorActionPreference = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
-        $stepOutput = @(& $pwshCommand -NoLogo -NoProfile -File $scriptPath 2>&1 | ForEach-Object { [string]$_ })
+        $stepArguments = @()
+        if ($portableSyncEnabled -and $Name -eq "PowershellBackup") { $stepArguments = @("-PreserveHostProfile") }
+        $stepOutput = @(& $pwshCommand -NoLogo -NoProfile -File $scriptPath @stepArguments 2>&1 | ForEach-Object { [string]$_ })
     }
     finally {
         $ErrorActionPreference = $previousErrorActionPreference
@@ -1138,6 +1140,12 @@ try {
     Invoke-BackupGitPullWithManagedChanges -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -ManagedPathspecs $managedPathspecs
     $baseCommit = Assert-BackupGitRemoteHeadOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -RemoteName "origin" -BranchName "main"
     $sourceRoot = $repositoryRoot
+    $portableSyncEnabled = $false
+    if ($isUnattendedMode -and $currentPlatformName -eq "Windows") {
+        $syncTarget = @(& $gitExecutable -C $sourceRoot config --local --get wallstop.portableSync 2>$null)
+        if ((Get-LastExitCodeOrDefault) -notin @(0, 1)) { throw "E_BACKUP_SYNC_CONFIG: Cannot read local sync settings." }
+        $portableSyncEnabled = ($syncTarget.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($syncTarget[0]))
+    }
     $snapshotWorktree = New-BackupSnapshotWorktree -GitExecutable $gitExecutable -RepositoryRoot $sourceRoot -BaseCommit $baseCommit
     $repositoryRoot = $snapshotWorktree
     # Generators use their own PSScriptRoot. Keep the caller's stable Scripts
@@ -1603,6 +1611,20 @@ try {
         else {
             Save-BackupSnapshot -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -BaseCommit $baseCommit
             $snapshotSaved = $true
+
+            # This clone can opt into a separate, allowlisted PR after the private
+            # snapshot is safe. A failed package upgrade must not suppress a
+            # successful settings export or turn diagnostics into public content.
+            if ($portableSyncEnabled) {
+                $exported = @($stepResults | Where-Object {
+                        $_.Success -and $_.Name -in @("ConfigBackup", "PowerToysBackup", "ScoopBackup", "WindowsTerminalBackup")
+                    } | ForEach-Object { $_.Name })
+                if ($exported.Count -gt 0) {
+                    Write-Host "Checking successful exports for an automatic portable settings PR."
+                    $sync = Join-Path -Path $sourceRoot -ChildPath "Scripts/Sync-PortableSettings.ps1"
+                    & $sync -SnapshotRoot $repositoryRoot -BaseCommit $baseCommit -SuccessfulSteps $exported -Publish
+                }
+            }
         }
     }
     else {

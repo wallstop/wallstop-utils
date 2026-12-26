@@ -20,8 +20,8 @@ index. It retains the stash for recovery. Review it with `git stash list`
 before dropping a specific entry. Changes outside `Config/` fail preflight.
 
 Each changed snapshot has its own local Git reference under
-`refs/wallstop/backups/`. Both attended and unattended runs leave publication
-to a separate PR. These refs share this clone's object database. Losing the
+`refs/wallstop/backups/`. Snapshots stay local. A separate PR can share selected
+preferences. These refs share this clone's object database. Losing the
 clone also loses the snapshots. Keep a private copy on separate storage if
 you need disaster recovery. Avoid mirror pushes and public bundles containing
 these refs.
@@ -37,7 +37,7 @@ git show --stat $snapshot
 
 To export this snapshot, run `git bundle create <private-path> $snapshot` and
 `git bundle verify <private-path>` with a new file outside the repository.
-For publication, create a clean branch from `origin/main`. Review selected hunks
+For manual publication, create a clean branch from `origin/main`. Review selected hunks
 against the latest configuration, stage just the intended paths and open a PR.
 Leave out local endpoints, permissions, identifiers, timestamps and diagnostics.
 Never use the entire backup commit as the PR base.
@@ -48,6 +48,64 @@ checkout with the reviewed upstream branch. Do not push the backlog. A
 `W_BACKUP_WORKTREE_RETAINED` warning gives the path to an incomplete worktree.
 Inspect it with `git -C <path> status` and recover any needed edits before
 removing the clean worktree with `git worktree remove <path>`.
+
+## Automatic portable settings PRs
+
+Enable this only on the source PC. In an opted-in Windows checkout, the usual
+unattended backup pulls repository changes, saves the private snapshot, then
+compares successful exports with the latest reviewed files. Sync never applies a
+repository setting to the desktop or shell. The existing package updates and
+Komorebi restart are still part of the backup job.
+
+Use a clean checkout of `main`, PowerShell 7.5 or newer, Git with the repository
+hooks, and a non-interactive GitHub CLI login with permission to push a branch,
+create PRs and request auto-merge. Check `gh auth status` under the scheduled
+account. Fetch and push must use the same GitHub origin. The repository needs
+squash auto-merge, the GitHub Actions `Validation summary` required on `main`
+and a policy allowing merge without human approval. The script never bypasses
+branch rules or changes them.
+
+The following one-time setting allows this checkout to publish the selected
+preferences **publicly** to `wallstop/wallstop-utils`. Other clones stay private.
+
+```powershell
+git config --local wallstop.portableSync wallstop/wallstop-utils
+```
+
+| Source | Automatic changes |
+| --- | --- |
+| Scoop | Package versions, held status and small removals from recognized public buckets. New names must exist in the bucket's anonymous GitHub index. Missing indexes defer additions. |
+| whkd | Shortcut keys for existing simple `komorebic` commands. Commands and comments come from Git. |
+| Windows Terminal | Selected display, copy, close and history preferences. Split actions and profiles stay under review. |
+| PowerToys | Existing module switches, selected general options and boolean or bounded numeric values in the modules listed by `Write-PortableSettings`. |
+
+Machine-specific Komorebi profiles, application paths, arbitrary text, scripts,
+timestamps from the PC, credentials, telemetry and error reports stay out of
+these PRs. Review executable changes such as AutoHotkey scripts separately.
+Unrelated failed updates still report a failed job even if settings synced.
+Failed exports supply no new public values. When a live PowerShell profile fails
+its portability check, the opted-in job skips that export and leaves the profile
+alone.
+
+To preview a prepared export directory containing `Config/`, supply only the
+steps that succeeded. Omitting `-Publish` lists paths without staging or pushing.
+
+```powershell
+$steps = @("ConfigBackup", "PowerToysBackup", "ScoopBackup", "WindowsTerminalBackup")
+.\Scripts\Sync-PortableSettings.ps1 -SnapshotRoot $exportDirectory -SuccessfulSteps $steps
+```
+
+The job scans the selected files, checks staged bytes and commit ancestry, then
+opens or reuses a PR for the exact result. It requests squash auto-merge for
+that head and retries a failed or cancelled Script Quality run once per attempt.
+After 30 minutes of polling, an outstanding request stays on GitHub. The next
+run reconciles its local receipt (`git config --local --get wallstop.pendingPortableSync`).
+It can close an obsolete PR only when its author, branch and head still match.
+After verifying the merged files it fast-forwards a clean checkout. Local edits
+are preserved. Identical exports need no PR.
+
+To stop future publication, run `git config --local --unset wallstop.portableSync`.
+An already queued GitHub auto-merge remains active until it merges or is cancelled.
 
 ## Reading failure reasons after an unattended run
 
@@ -70,7 +128,7 @@ redaction, the artifact is deleted.
 
 ## 1. Repair the PowerShell profile
 
-Backups self-heal this failure class automatically: when `PowershellBackup` finds
+Outside one-way sync, backups repair this failure automatically. When `PowershellBackup` finds
 a drifted profile, it replaces it with the validated repository profile, keeps a
 timestamped copy of the previous content beside it
 (`*.pre-portability-repair-<timestamp>.bak`), and emits
