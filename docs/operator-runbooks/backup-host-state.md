@@ -9,35 +9,64 @@ Run these commands from the repository root in an elevated or normal Windows
 PowerShell session as appropriate for the destination paths. `pwsh` is
 preferred; use `powershell.exe` when PowerShell 7 is unavailable.
 
-## Reading failure reasons after an unattended run
+## Review a local backup
 
-Unattended backups commit with `--no-verify`, so console output is lost on the
-host. Two persistent diagnostics survive in git history instead:
+`Scripts/Backup.ps1` fast-forwards a checkout on `main` and verifies that its
+commit matches `origin/main`. It runs the usual package updates and configuration
+exports in a temporary detached worktree. Local edits to `Config/` stay in the
+source checkout. If the upstream branch has advanced, the job saves managed
+edits in a named stash and reapplies the exact saved commit, including the
+index. It retains the stash for recovery. Review it with `git stash list`
+before dropping a specific entry. Changes outside `Config/` fail preflight.
 
-- The commit message names failing steps:
-  `(backup steps failed: N [StepA, StepB]; X/Y succeeded)`.
-- `Config/backup-step-failures.json` records each failed step's error message
-  plus a bounded output preview, and is committed alongside the snapshot on the
-  next successful run. A fully successful run deletes it again.
+Each changed snapshot has its own local Git reference under
+`refs/wallstop/backups/`. Both attended and unattended runs leave publication
+to a separate PR. These refs share this clone's object database. Losing the
+clone also loses the snapshots. Keep a private copy on separate storage if
+you need disaster recovery. Avoid mirror pushes and public bundles containing
+these refs.
 
-To diagnose a partial backup, read the artifact from the first commit that
-shows no failures after the bad run:
+List snapshots and inspect the most recent one from the original checkout.
 
 ```powershell
-git show HEAD:Config/backup-step-failures.json
+git for-each-ref --sort=-refname --format="%(refname) %(subject)" refs/wallstop/backups/
+$snapshot = git for-each-ref --sort=-refname --count=1 --format="%(refname)" refs/wallstop/backups/
+if (-not $snapshot) { throw "No local snapshot found" }
+git show --stat $snapshot
 ```
 
-Git-phase guards also record into that artifact, and a guard-failing run commits and
-pushes the artifact by itself so the reasons are never stranded on host disk:
-`E_BACKUP_SNAPSHOT_REFRESH_FAILED` means a `Config/.config` AutoHotkey snapshot drifted
-to AHK v1 and could not be refreshed from its `Scripts/AutoHotKey` source (fix the
-source), and `E_BACKUP_MANAGED_FILE_OVERSIZE` means a managed file exceeded 95MB —
-GitHub rejects blobs over 100MiB, which would strand the entire backup push. Remove the
-offending host file or add a targeted `.gitignore` rule for genuine machine-generated
-state (see the `Config/.config/vllm/` rule for precedent). Captured step output in the
-artifact passes secret hygiene: known-secret fields are redacted and unknown-secret
-patterns replace previews with a redaction placeholder (the artifact is deleted instead
-of committed if patterns survive redaction).
+To export this snapshot, run `git bundle create <private-path> $snapshot` and
+`git bundle verify <private-path>` with a new file outside the repository.
+For publication, create a clean branch from `origin/main`. Review selected hunks
+against the latest configuration, stage just the intended paths and open a PR.
+Leave out local endpoints, permissions, identifiers, timestamps and diagnostics.
+Never use the entire backup commit as the PR base.
+
+If the old backup job left commits on `main`, inspect `git log origin/main..main`.
+Preserve that history in a verified private bundle before reconciling the
+checkout with the reviewed upstream branch. Do not push the backlog. A
+`W_BACKUP_WORKTREE_RETAINED` warning gives the path to an incomplete worktree.
+Inspect it with `git -C <path> status` and recover any needed edits before
+removing the clean worktree with `git worktree remove <path>`.
+
+## Reading failure reasons after an unattended run
+
+A partial backup exits with a failure status. Its local commit names the
+failed steps, and `Config/backup-step-failures.json` records their errors and
+bounded output previews. Use the reference printed by the failing run.
+
+```powershell
+git show "${snapshot}:Config/backup-step-failures.json"
+```
+
+If a guard rejects the generated files, the run saves just the diagnostic
+artifact when it passes the secret checks. `E_BACKUP_SNAPSHOT_REFRESH_FAILED`
+means a managed AutoHotkey script could not be refreshed from its source.
+`E_BACKUP_MANAGED_FILE_OVERSIZE` means a file exceeded the 95 MiB limit.
+Remove the offending host file or add a targeted `.gitignore` rule for
+machine-generated state. The artifact redacts known secret fields and
+replaces suspicious previews with a placeholder. If patterns survive
+redaction, the artifact is deleted.
 
 ## 1. Repair the PowerShell profile
 

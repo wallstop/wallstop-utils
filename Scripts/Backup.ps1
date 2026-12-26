@@ -76,6 +76,16 @@ function Get-PathspecDiagnosticsText {
     return (@($Pathspec | ForEach-Object { "'{0}'" -f $_ }) -join ', ')
 }
 
+function Invoke-BackupGitCapture {
+    param([Parameter(Mandatory = $true)][scriptblock]$Command)
+
+    # Windows PowerShell 5.1 promotes ordinary redirected git progress to a
+    # terminating NativeCommandError under Stop. Scope Continue to this command.
+    # Each caller checks the exit code before acting on the captured output.
+    $ErrorActionPreference = "Continue"
+    & $Command 2>&1 | ForEach-Object { [string]$_ }
+}
+
 function Get-GitCommandDiagnosticsOutput {
     param(
         [Parameter(Mandatory = $true)]
@@ -85,7 +95,7 @@ function Get-GitCommandDiagnosticsOutput {
         [string[]]$GitArguments
     )
 
-    return @(& $GitExecutable @GitArguments 2>&1) # array-unwrap-safe: callers always wrap with @()
+    return @(Invoke-BackupGitCapture { & $GitExecutable @GitArguments }) # array-unwrap-safe: callers always wrap with @()
 }
 
 function Get-GitExecutableOrThrow {
@@ -203,7 +213,7 @@ function Assert-BackupGitRemoteHeadOrThrow {
     if ($localHeadExitCode -ne 0 -or $localHeadOutput.Count -eq 0 -or [string]::IsNullOrWhiteSpace([string]$localHeadOutput[0])) {
         $localHeadDiagnostics = @(Get-GitCommandDiagnosticsOutput -GitExecutable $GitExecutable -GitArguments $localHeadArgs)
         throw (
-            "E_BACKUP_GIT_REMOTE_VERIFY_FAILED: local HEAD verification failed after push (exitCode={0}; repositoryRoot='{1}'; outputPreview={2})." -f
+            "E_BACKUP_GIT_REMOTE_VERIFY_FAILED: local HEAD verification failed after pull (exitCode={0}; repositoryRoot='{1}'; outputPreview={2})." -f
             $localHeadExitCode,
             $RepositoryRoot,
             (Get-OutputPreview -OutputLines $localHeadDiagnostics)
@@ -217,7 +227,7 @@ function Assert-BackupGitRemoteHeadOrThrow {
     if ($remoteHeadExitCode -ne 0 -or $remoteHeadOutput.Count -eq 0 -or [string]$remoteHeadOutput[0] -notmatch '^([0-9a-fA-F]{40})\s+') {
         $remoteHeadDiagnostics = @(Get-GitCommandDiagnosticsOutput -GitExecutable $GitExecutable -GitArguments $remoteHeadArgs)
         throw (
-            "E_BACKUP_GIT_REMOTE_VERIFY_FAILED: remote branch verification failed after push (exitCode={0}; repositoryRoot='{1}'; remote='{2}'; branch='{3}'; outputPreview={4})." -f
+            "E_BACKUP_GIT_REMOTE_VERIFY_FAILED: remote branch verification failed after pull (exitCode={0}; repositoryRoot='{1}'; remote='{2}'; branch='{3}'; outputPreview={4})." -f
             $remoteHeadExitCode,
             $RepositoryRoot,
             $RemoteName,
@@ -230,7 +240,7 @@ function Assert-BackupGitRemoteHeadOrThrow {
     $remoteHead = ([regex]::Match([string]$remoteHeadOutput[0], '^([0-9a-fA-F]{40})\s+')).Groups[1].Value
     if (-not [string]::Equals($localHead, $remoteHead, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw (
-            "E_BACKUP_GIT_REMOTE_HEAD_MISMATCH: remote branch does not point to the pushed commit (repositoryRoot='{0}'; remote='{1}'; branch='{2}'; localHead='{3}'; remoteHead='{4}')." -f
+            "E_BACKUP_GIT_REMOTE_HEAD_MISMATCH: local main differs from the remote after pull. Preserve local commits and reconcile main before retrying (repositoryRoot='{0}'; remote='{1}'; branch='{2}'; localHead='{3}'; remoteHead='{4}')." -f
             $RepositoryRoot,
             $RemoteName,
             $BranchName,
@@ -246,6 +256,54 @@ function Assert-BackupGitRemoteHeadOrThrow {
         $localHead,
         $RepositoryRoot
     )
+    return $localHead
+}
+
+function New-BackupSnapshotWorktree {
+    param(
+        [Parameter(Mandatory = $true)][string]$GitExecutable,
+        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+        [Parameter(Mandatory = $true)][string]$BaseCommit
+    )
+
+    # Each generator resolves its destinations relative to its script. Execute the
+    # reviewed scripts from an isolated copy so neither the source index nor the
+    # user's working files can become part of a private snapshot.
+    $path = Join-Path -Path $RepositoryRoot -ChildPath (".tools/backup-" + [guid]::NewGuid().ToString("N"))
+    $output = @(Invoke-BackupGitCapture { & $GitExecutable -C $RepositoryRoot worktree add --quiet --detach $path $BaseCommit })
+    if ((Get-LastExitCodeOrDefault) -ne 0) {
+        throw ("E_BACKUP_WORKTREE_CREATE_FAILED: Cannot prepare '{0}'. outputPreview={1}" -f $path, (Get-OutputPreview -OutputLines $output))
+    }
+    $branch = @(& $GitExecutable -C $path rev-parse --abbrev-ref HEAD 2>$null)
+    if ((Get-LastExitCodeOrDefault) -ne 0 -or $branch.Count -ne 1 -or $branch[0] -cne "HEAD") {
+        throw "E_BACKUP_WORKTREE_UNSAFE: Expected a detached worktree at '$path'. No backup steps ran."
+    }
+    return $path
+}
+
+function Save-BackupSnapshot {
+    param(
+        [Parameter(Mandatory = $true)][string]$GitExecutable,
+        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+        [Parameter(Mandatory = $true)][string]$BaseCommit
+    )
+
+    $head = @(& $GitExecutable -C $RepositoryRoot rev-parse --verify HEAD 2>$null)
+    if ((Get-LastExitCodeOrDefault) -ne 0 -or $head.Count -ne 1 -or $head[0] -notmatch '^[0-9a-f]{40}$') {
+        throw "E_BACKUP_SNAPSHOT_HEAD_FAILED: Cannot read the snapshot in '$RepositoryRoot'."
+    }
+    if ($head[0] -eq $BaseCommit) { return }
+
+    # Keep commits reachable outside refs/heads and refs/tags. Ordinary branch and
+    # tag pushes cannot publish them. Create only, even for concurrent runs.
+    $stamp = [DateTime]::UtcNow.ToString("yyyyMMddTHHmmssfffffffZ", [Globalization.CultureInfo]::InvariantCulture)
+    $ref = "refs/wallstop/backups/{0}-{1}" -f $stamp, $head[0].Substring(0, 12)
+    $zero = "0" * 40
+    $output = @(Invoke-BackupGitCapture { & $GitExecutable -C $RepositoryRoot update-ref $ref $head[0] $zero })
+    if ((Get-LastExitCodeOrDefault) -ne 0) {
+        throw ("E_BACKUP_SNAPSHOT_SAVE_FAILED: Cannot save '{0}' from '{1}'. outputPreview={2}" -f $ref, $RepositoryRoot, (Get-OutputPreview -OutputLines $output))
+    }
+    Write-Host "Saved local snapshot $ref. Review selected changes in a pull request."
 }
 
 function Get-GitStatusLinesOrThrow {
@@ -340,7 +398,7 @@ function Assert-BackupGitTreeCleanPreflight {
 
     Write-Warning ((
             "W_BACKUP_GIT_MANAGED_DIRTY_PREFLIGHT: Preserving pre-existing changes under managed pathspecs ({0}) through git pull and backup regeneration. " +
-            "These files remain eligible for the managed backup commit. tracked={1}; untracked={2}; total={3}; details={4}") -f
+            "These edits stay in the source checkout and are excluded from the snapshot. tracked={1}; untracked={2}; total={3}; details={4}") -f
         ($ManagedPathspecs -join ', '),
         $statusSummary.TrackedCount,
         $statusSummary.UntrackedCount,
@@ -367,10 +425,21 @@ function Invoke-BackupGitPullWithManagedChanges {
     $stashReference = ""
 
     if ($managedStatus.Count -gt 0) {
-        $stashMessage = "wallstop-backup-managed-preflight-{0}" -f ([DateTime]::UtcNow.ToString("yyyyMMddTHHmmssfffZ", [System.Globalization.CultureInfo]::InvariantCulture))
+        # Avoid creating a stash on every scheduled run while the operator has
+        # local edits and there is nothing to fast-forward.
+        $upstream = @(& $GitExecutable -C $RepositoryRoot ls-remote --exit-code --refs origin refs/heads/main 2>$null)
+        if ((Get-LastExitCodeOrDefault) -ne 0 -or $upstream.Count -ne 1) {
+            throw "E_BACKUP_GIT_REMOTE_VERIFY_FAILED: Unable to check origin/main before preserving managed edits."
+        }
+        $local = @(& $GitExecutable -C $RepositoryRoot rev-parse HEAD 2>$null)
+        if ((Get-LastExitCodeOrDefault) -eq 0 -and $local.Count -eq 1 -and $local[0] -eq ($upstream[0] -split '\s+')[0]) {
+            return
+        }
+
+        $stashMessage = "wallstop-backup-managed-preflight-" + [guid]::NewGuid().ToString("N")
         $stashArgs = @("-C", $RepositoryRoot, "stash", "push", "--include-untracked", "--message", $stashMessage, "--")
         $stashArgs += $ManagedPathspecs
-        $stashOutput = @(& $GitExecutable @stashArgs 2>&1)
+        $stashOutput = @(Invoke-BackupGitCapture { & $GitExecutable @stashArgs })
         $stashExitCode = Get-LastExitCodeOrDefault
         if ($stashExitCode -ne 0) {
             throw (
@@ -389,6 +458,10 @@ function Invoke-BackupGitPullWithManagedChanges {
         }
 
         $stashReference = ([string]$stashReferenceOutput[0]).Trim()
+        $subject = @(& $GitExecutable -C $RepositoryRoot log -1 --format=%s $stashReference 2>$null)
+        if ((Get-LastExitCodeOrDefault) -ne 0 -or $subject.Count -ne 1 -or $subject[0] -cne "On main: $stashMessage") {
+            throw "E_BACKUP_GIT_MANAGED_STASH_REFERENCE_FAILED: Could not verify this run's stash. Inspect '$stashMessage' before retrying."
+        }
         $stashCreated = $true
         Write-Verbose (
             "Backup managed-change stash diagnostics: stashReference='{0}'; repositoryRoot='{1}'; pathspec={2}" -f
@@ -398,23 +471,32 @@ function Invoke-BackupGitPullWithManagedChanges {
         )
     }
 
-    $gitPullOutput = @(& $GitExecutable -C $RepositoryRoot pull --ff-only origin main 2>&1)
+    $gitPullOutput = @(Invoke-BackupGitCapture { & $GitExecutable -C $RepositoryRoot pull --ff-only origin main })
     $gitPullExitCode = Get-LastExitCodeOrDefault
-    if ($gitPullExitCode -ne 0) {
-        if ($stashCreated) {
-            $restoreOutput = @(& $GitExecutable -C $RepositoryRoot stash pop --index 2>&1)
-            $restoreExitCode = Get-LastExitCodeOrDefault
-            if ($restoreExitCode -ne 0) {
-                throw (
-                    "E_BACKUP_GIT_MANAGED_RESTORE_FAILED: git pull failed and restoring managed pre-existing changes also failed (restoreExitCode={0}; stashReference='{1}'; repositoryRoot='{2}'; outputPreview={3})." -f
-                    $restoreExitCode,
-                    $stashReference,
-                    $RepositoryRoot,
-                    (Get-OutputPreview -OutputLines $restoreOutput)
-                )
-            }
+    if ($stashCreated) {
+        # Stashes are shared across worktrees. Apply only the verified object.
+        # A concurrent stash must never be popped or dropped by this job.
+        $restoreOutput = @(Invoke-BackupGitCapture { & $GitExecutable -C $RepositoryRoot stash apply --index $stashReference })
+        $restoreExitCode = Get-LastExitCodeOrDefault
+        if ($restoreExitCode -ne 0) {
+            throw (
+                "E_BACKUP_GIT_MANAGED_RESTORE_FAILED: restoring managed pre-existing changes after git pull failed (restoreExitCode={0}; stashReference='{1}'; repositoryRoot='{2}'; outputPreview={3}). The stash remains available for manual recovery." -f
+                $restoreExitCode,
+                $stashReference,
+                $RepositoryRoot,
+                (Get-OutputPreview -OutputLines $restoreOutput)
+            )
         }
 
+        Write-Host "Restored local edits. Retained stash $stashReference for review."
+        Write-Verbose (
+            "Backup managed-change restore diagnostics: restoredStash='{0}'; repositoryRoot='{1}'" -f
+            $stashReference,
+            $RepositoryRoot
+        )
+    }
+
+    if ($gitPullExitCode -ne 0) {
         throw (
             "E_BACKUP_GIT_PULL_FAILED: git pull --ff-only origin main exited with code {0} (repositoryRoot='{1}'; managedChangesStashed={2}; outputPreview={3})." -f
             $gitPullExitCode,
@@ -424,25 +506,6 @@ function Invoke-BackupGitPullWithManagedChanges {
         )
     }
 
-    if ($stashCreated) {
-        $restoreOutput = @(& $GitExecutable -C $RepositoryRoot stash pop --index 2>&1)
-        $restoreExitCode = Get-LastExitCodeOrDefault
-        if ($restoreExitCode -ne 0) {
-            throw (
-                "E_BACKUP_GIT_MANAGED_RESTORE_FAILED: git pull succeeded but restoring managed pre-existing changes failed (restoreExitCode={0}; stashReference='{1}'; repositoryRoot='{2}'; outputPreview={3}). The stash remains available for manual recovery." -f
-                $restoreExitCode,
-                $stashReference,
-                $RepositoryRoot,
-                (Get-OutputPreview -OutputLines $restoreOutput)
-            )
-        }
-
-        Write-Verbose (
-            "Backup managed-change restore diagnostics: restoredStash='{0}'; repositoryRoot='{1}'" -f
-            $stashReference,
-            $RepositoryRoot
-        )
-    }
 
     Write-Verbose (
         "Backup git pull diagnostics: repositoryRoot='{0}'; managedChangesStashed={1}; outputPreview={2}" -f
@@ -627,11 +690,9 @@ function Get-BackupOversizedManagedFileErrors {
 
         $length = (Get-Item -LiteralPath $fullPath -Force).Length
         if ($length -gt $FailLimitBytes) {
-            # GitHub hard-rejects blobs above 100MiB at push time, which strands the entire
-            # backup push while every later backup stacks on top of the unpushable commit.
-            # Fail closed here so oversize artifacts never enter a commit.
+            # Keep machine-generated blobs too large to review out of local history too.
             $errors.Add((
-                    "E_BACKUP_MANAGED_FILE_OVERSIZE: '{0}' is {1} bytes which exceeds the {2}-byte backup fail limit; GitHub rejects blobs over 100MiB, which would strand the whole backup push." -f
+                    "E_BACKUP_MANAGED_FILE_OVERSIZE: '{0}' is {1} bytes which exceeds the {2}-byte backup fail limit. GitHub rejects blobs over 100MiB." -f
                     $relativePath,
                     $length,
                     $FailLimitBytes
@@ -1025,9 +1086,16 @@ Write-Verbose ("Backup path diagnostics: scriptsDirectory='{0}'" -f $scriptsDire
 Write-Verbose ("Backup platform diagnostics: currentPlatform='{0}', totalSteps={1}, applicableSteps={2}" -f $currentPlatformName, $steps.Count, $applicableSteps.Count)
 Assert-BackupStepScriptsExist -Steps $applicableSteps
 
+$snapshotWorktree = $null
+$snapshotSaved = $false
 Push-Location -LiteralPath $scriptsDirectory
 try {
     $gitExecutable = Get-GitExecutableOrThrow
+    foreach ($gitOverride in @("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")) {
+        if ([Environment]::GetEnvironmentVariable($gitOverride)) {
+            throw "E_BACKUP_WORKTREE_UNSAFE: Clear $gitOverride before running backup so Git uses each worktree's own index and HEAD."
+        }
+    }
     $repositoryRoot = Get-GitRepositoryRootOrThrow -GitExecutable $gitExecutable -StartDirectory $scriptsDirectory
     $managedPathspecs = @(Get-BackupManagedPathspecs)
     Assert-BackupManagedPathspecs -ManagedPathspecs $managedPathspecs
@@ -1060,7 +1128,7 @@ try {
     $hasPreExistingManagedChanges = Assert-BackupGitTreeCleanPreflight -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -ManagedPathspecs $managedPathspecs
     Assert-BackupGitBranchOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -ExpectedBranch "main"
     if ($hasPreExistingManagedChanges) {
-        Write-Host "Managed snapshot changes will be preserved through pull and regenerated before commit." -ForegroundColor Yellow
+        Write-Host "Managed edits will be preserved through pull and left in the source checkout." -ForegroundColor Yellow
     }
     else {
         Write-Host "Git tree is clean before backup mutations." -ForegroundColor Green
@@ -1068,6 +1136,15 @@ try {
 
     # Pull before backup mutations so backup never starts from an out-of-date branch.
     Invoke-BackupGitPullWithManagedChanges -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -ManagedPathspecs $managedPathspecs
+    $baseCommit = Assert-BackupGitRemoteHeadOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -RemoteName "origin" -BranchName "main"
+    $sourceRoot = $repositoryRoot
+    $snapshotWorktree = New-BackupSnapshotWorktree -GitExecutable $gitExecutable -RepositoryRoot $sourceRoot -BaseCommit $baseCommit
+    $repositoryRoot = $snapshotWorktree
+    $scriptsDirectory = Join-Path -Path $repositoryRoot -ChildPath "Scripts"
+    Set-Location -LiteralPath $scriptsDirectory
+    # A fast-forward may have changed a later step. Check the actual scripts
+    # before an earlier step can stop a running application.
+    Assert-BackupStepScriptsExist -Steps $applicableSteps
 
     Write-Host "Git preflight completed. Starting backup steps..." -ForegroundColor Green
 
@@ -1162,8 +1239,7 @@ try {
         }
 
         if (-not $hasGitFailure) {
-            # Fail closed before staging: an oversize artifact can never be pushed, so committing it
-            # would strand the whole backup push while later backups stack on the unpushable commit.
+            # Apply the size limit before staging any managed file.
             $oversizeErrors = @(Get-BackupOversizedManagedFileErrors -RepositoryRoot $repositoryRoot -RelativePaths $managedChangedFiles -FailLimitBytes (95MB) -WarnLimitBytes (10MB))
             foreach ($oversizeError in $oversizeErrors) {
                 Write-Warning $oversizeError
@@ -1266,7 +1342,8 @@ try {
             Reset-BackupSecretHygieneState
             $artifactSecretFindingsAfterRedaction = @(Find-BackupUnknownSecretFindings -RepositoryRoot $repositoryRoot -RelativePaths @($backupFailureArtifactRelativePath))
             if ($artifactSecretFindingsAfterRedaction.Count -gt 0) {
-                Remove-Item -LiteralPath $backupFailureArtifactPath -Force -ErrorAction SilentlyContinue
+                # A locked, rejected artifact must stop both staging paths.
+                Remove-Item -LiteralPath $backupFailureArtifactPath -Force -ErrorAction Stop
                 Reset-BackupSecretHygieneState
                 Write-Warning (
                     "E_BACKUP_FAILURE_ARTIFACT_SECRETS_DETECTED: unknown secret patterns remained in '{0}' even after preview redaction; the artifact was deleted instead of being committed. fileCount={1}." -f
@@ -1284,92 +1361,53 @@ try {
     }
 
     if ($hasGitFailure -and @($phaseFailures).Count -gt 0 -and (Test-Path -LiteralPath $backupFailureArtifactPath -PathType Leaf)) {
-        # Git-phase guards (oversize / snapshot refresh) fail closed without staging managed
-        # outputs, so persist the failure artifact BY ITSELF: it is small pushable JSON, which
-        # keeps the failure reasons in history instead of stranding them on host disk until a
-        # fully green run would delete them uncommitted. Skipped when hygiene deleted the
-        # artifact, and the commit is path-limited so pre-existing staged managed changes
-        # (preserved through preflight stash --index) are never swept into history.
-        $previousErrorActionPreference = $ErrorActionPreference
-        $ErrorActionPreference = "Continue"
-        try {
-            $artifactAddArgs = @("-C", $repositoryRoot, "add", "--", $backupFailureArtifactRelativePath)
-            $artifactAddOutput = @(& $gitExecutable @artifactAddArgs 2>&1 | ForEach-Object { [string]$_ })
-            $artifactAddExitCode = Get-LastExitCodeOrDefault
-            $artifactCommitPushed = $false
-            if ($artifactAddExitCode -eq 0) {
-                $artifactStagedArgs = @("-C", $repositoryRoot, "diff", "--cached", "--name-only", "--", $backupFailureArtifactRelativePath)
-                $artifactStagedFiles = @(& $gitExecutable @artifactStagedArgs 2>$null)
-                $artifactStagedExitCode = Get-LastExitCodeOrDefault
-                if ($artifactStagedExitCode -eq 0 -and @($artifactStagedFiles).Count -gt 0) {
-                    $phaseGuardNames = @($phaseFailures | ForEach-Object { ($_ -split ':')[0] })
-                    $artifactCommitMessage = "Backup failure diagnostics for $dateString (git-phase guards failed: [$($phaseGuardNames -join ', ')])"
-                    $artifactCommitArgs = @("-C", $repositoryRoot, "commit")
-                    if ($isUnattendedMode) {
-                        $artifactCommitArgs += "--no-verify"
-                    }
+        # Persist only the diagnostics. No rejected files may enter the snapshot.
+        $artifactAddArgs = @("-C", $repositoryRoot, "add", "--", $backupFailureArtifactRelativePath)
+        $artifactAddOutput = @(Invoke-BackupGitCapture { & $gitExecutable @artifactAddArgs })
+        $artifactAddExitCode = Get-LastExitCodeOrDefault
+        if ($artifactAddExitCode -eq 0) {
+            $artifactStagedArgs = @("-C", $repositoryRoot, "diff", "--cached", "--name-only", "--", $backupFailureArtifactRelativePath)
+            $artifactStagedFiles = @(& $gitExecutable @artifactStagedArgs 2>$null)
+            $artifactStagedExitCode = Get-LastExitCodeOrDefault
+            if ($artifactStagedExitCode -eq 0 -and @($artifactStagedFiles).Count -gt 0) {
+                $phaseGuardNames = @($phaseFailures | ForEach-Object { ($_ -split ':')[0] })
+                $artifactCommitMessage = "Backup failure diagnostics for $dateString (git-phase guards failed: [$($phaseGuardNames -join ', ')])"
+                $artifactCommitArgs = @("-C", $repositoryRoot, "commit")
+                if ($isUnattendedMode) {
+                    $artifactCommitArgs += "--no-verify"
+                }
 
-                    # Path-limited commit: the index may still hold pre-existing staged managed
-                    # changes (restored via stash pop --index), and committing those here would
-                    # defeat exactly the guards that just failed closed.
-                    $artifactCommitArgs += @("-m", $artifactCommitMessage, "--", $backupFailureArtifactRelativePath)
-                    $artifactCommitOutput = @(& $gitExecutable @artifactCommitArgs 2>&1 | ForEach-Object { [string]$_ })
-                    $artifactCommitExitCode = Get-LastExitCodeOrDefault
-                    if ($artifactCommitExitCode -eq 0) {
-                        Assert-BackupGitBranchOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -ExpectedBranch "main"
-                        $artifactPushOutput = @(& $gitExecutable -C $repositoryRoot push origin main 2>&1 | ForEach-Object { [string]$_ })
-                        $artifactPushExitCode = Get-LastExitCodeOrDefault
-                        if ($artifactPushExitCode -eq 0) {
-                            try {
-                                Assert-BackupGitRemoteHeadOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -RemoteName "origin" -BranchName "main"
-                                $artifactCommitPushed = $true
-                                Write-Host "Backup failure diagnostics committed and pushed." -ForegroundColor Yellow
-                            }
-                            catch {
-                                Write-Warning ("W_BACKUP_GIT_REMOTE_VERIFY_FAILED: {0}" -f $_.Exception.Message)
-                            }
-                        }
-                        else {
-                            Write-Warning (
-                                "E_BACKUP_GIT_PUSH_FAILED: git push origin main exited with code {0} while persisting failure diagnostics (outputPreview={1})." -f
-                                $artifactPushExitCode,
-                                (Get-OutputPreview -OutputLines $artifactPushOutput)
-                            )
-                        }
-                    }
-                    else {
-                        Write-Warning (
-                            "E_BACKUP_GIT_COMMIT_FAILED: git commit exited with code {0} while persisting failure diagnostics (outputPreview={1})." -f
-                            $artifactCommitExitCode,
-                            (Get-OutputPreview -OutputLines $artifactCommitOutput)
-                        )
-                    }
+                # Path-limit the diagnostics commit even if a generator touched the index.
+                $artifactCommitArgs += @("-m", $artifactCommitMessage, "--", $backupFailureArtifactRelativePath)
+                $artifactCommitOutput = @(Invoke-BackupGitCapture { & $gitExecutable @artifactCommitArgs })
+                $artifactCommitExitCode = Get-LastExitCodeOrDefault
+                if ($artifactCommitExitCode -eq 0) {
+                    Save-BackupSnapshot -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -BaseCommit $baseCommit
+                    $snapshotSaved = $true
+                }
+                else {
+                    Write-Warning (
+                        "E_BACKUP_GIT_COMMIT_FAILED: git commit exited with code {0} while persisting failure diagnostics (outputPreview={1})." -f
+                        $artifactCommitExitCode,
+                        (Get-OutputPreview -OutputLines $artifactCommitOutput)
+                    )
                 }
             }
-            else {
-                Write-Warning (
-                    "E_BACKUP_GIT_ADD_FAILED: git add of the failure artifact exited with code {0} (pathspec='{1}'; outputPreview={2})." -f
-                    $artifactAddExitCode,
-                    $backupFailureArtifactRelativePath,
-                    (Get-OutputPreview -OutputLines $artifactAddOutput)
-                )
-            }
-
-            if (-not $artifactCommitPushed) {
-                # Keep the working tree consistent for the next run: unstage the artifact so the
-                # managed-preflight stash/pull path continues to behave predictably.
-                & $gitExecutable -C $repositoryRoot reset --quiet -- $backupFailureArtifactRelativePath 2>$null
-            }
         }
-        finally {
-            $ErrorActionPreference = $previousErrorActionPreference
+        else {
+            Write-Warning (
+                "E_BACKUP_GIT_ADD_FAILED: git add of the failure artifact exited with code {0} (pathspec='{1}'; outputPreview={2})." -f
+                $artifactAddExitCode,
+                $backupFailureArtifactRelativePath,
+                (Get-OutputPreview -OutputLines $artifactAddOutput)
+            )
         }
     }
 
     if (-not $hasGitFailure) {
         $gitAddArgs = @("-C", $repositoryRoot, "add", "--")
         $gitAddArgs += $managedPathspecs
-        $gitAddOutput = @(& $gitExecutable @gitAddArgs 2>&1)
+        $gitAddOutput = @(Invoke-BackupGitCapture { & $gitExecutable @gitAddArgs })
         $gitAddExitCode = Get-LastExitCodeOrDefault
         if ($gitAddExitCode -ne 0) {
             $gitAddPreview = Get-OutputPreview -OutputLines $gitAddOutput
@@ -1431,7 +1469,7 @@ try {
 
             if ($isUnattendedMode) {
                 Write-Warning "W_BACKUP_GIT_COMMIT_NO_VERIFY: unattended mode bypassing git hook verification via --no-verify."
-                $commitOutput = @(& $gitExecutable -C $repositoryRoot commit --no-verify -m $commitMessage 2>&1)
+                $commitOutput = @(Invoke-BackupGitCapture { & $gitExecutable -C $repositoryRoot commit --no-verify -m $commitMessage })
                 $commitExitCode = Get-LastExitCodeOrDefault
                 if ($commitExitCode -ne 0) {
                     $commitOutputPreview = Get-OutputPreview -OutputLines $commitOutput
@@ -1451,7 +1489,7 @@ try {
 
                 while (-not $commitSucceeded -and $commitAttempt -lt $maxCommitAttempts) {
                     $commitAttempt++
-                    $commitOutput = @(& $gitExecutable -C $repositoryRoot commit -m $commitMessage 2>&1)
+                    $commitOutput = @(Invoke-BackupGitCapture { & $gitExecutable -C $repositoryRoot commit -m $commitMessage })
                     $commitExitCode = Get-LastExitCodeOrDefault
 
                     if ($commitExitCode -eq 0) {
@@ -1499,7 +1537,7 @@ try {
 
                     $restageArgs = @("-C", $repositoryRoot, "add", "--")
                     $restageArgs += $managedPathspecs
-                    $restageOutput = @(& $gitExecutable @restageArgs 2>&1)
+                    $restageOutput = @(Invoke-BackupGitCapture { & $gitExecutable @restageArgs })
                     $restageExitCode = Get-LastExitCodeOrDefault
                     if ($restageExitCode -ne 0) {
                         $restagePreview = Get-OutputPreview -OutputLines $restageOutput
@@ -1554,41 +1592,19 @@ try {
     }
 
     if (-not $hasGitFailure) {
-        Assert-BackupGitBranchOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -ExpectedBranch "main"
-        $gitPushOutput = @(& $gitExecutable -C $repositoryRoot push origin main 2>&1)
-        $gitPushExitCode = Get-LastExitCodeOrDefault
-        if ($gitPushExitCode -ne 0) {
-            $gitPushPreview = Get-OutputPreview -OutputLines $gitPushOutput
-            Write-Warning (
-                "E_BACKUP_GIT_PUSH_FAILED: git push origin main exited with code {0} (repositoryRoot='{1}'; outputPreview={2})." -f
-                $gitPushExitCode,
-                $repositoryRoot,
-                $gitPushPreview
-            )
-            $hasGitFailure = $true
-        }
-    }
-    else {
-        Write-Warning "W_BACKUP_GIT_PUSH_SKIPPED_PRIOR_GIT_FAILURE: Skipping git push origin main because a previous git operation failed."
-    }
-
-    if (-not $hasGitFailure) {
-        Assert-BackupGitRemoteHeadOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -RemoteName "origin" -BranchName "main"
-        $postPushStatus = @(Get-GitStatusLinesOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot)
-        if ($postPushStatus.Count -gt 0) {
-            $postPushSummary = Get-GitStatusSummary -StatusLines $postPushStatus
-            Write-Warning (
-                "E_BACKUP_GIT_TREE_DIRTY_POSTPUSH: Repository has residual changes after backup push completed.`nSummary: tracked={0}, untracked={1}, total={2}`nDetails:`n{3}" -f
-                $postPushSummary.TrackedCount,
-                $postPushSummary.UntrackedCount,
-                $postPushSummary.TotalCount,
-                $postPushSummary.Details
-            )
+        $residual = @(Get-GitStatusLinesOrThrow -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot)
+        if ($residual.Count -gt 0) {
+            $summary = Get-GitStatusSummary -StatusLines $residual
+            Write-Warning ("E_BACKUP_GIT_TREE_DIRTY_POSTCOMMIT: Uncommitted snapshot changes in '{0}'. Details: {1}" -f $repositoryRoot, $summary.Details)
             $hasGitFailure = $true
         }
         else {
-            Write-Host "Git tree remains clean after push." -ForegroundColor Green
+            Save-BackupSnapshot -GitExecutable $gitExecutable -RepositoryRoot $repositoryRoot -BaseCommit $baseCommit
+            $snapshotSaved = $true
         }
+    }
+    else {
+        Write-Warning "W_BACKUP_SNAPSHOT_SKIPPED_PRIOR_GIT_FAILURE: Skipping the full snapshot because a previous git operation failed."
     }
 
     if ($hasBackupStepFailures -or $hasGitFailure) {
@@ -1597,4 +1613,16 @@ try {
 }
 finally {
     Pop-Location
+    if ($snapshotWorktree) {
+        # Never force removal. Keep a failed commit or dirty workspace recoverable.
+        if ($snapshotSaved) {
+            $cleanup = @(Invoke-BackupGitCapture { & $gitExecutable -C $sourceRoot worktree remove $snapshotWorktree })
+            if ((Get-LastExitCodeOrDefault) -ne 0) {
+                Write-Warning ("W_BACKUP_WORKTREE_RETAINED: Inspect '{0}'. outputPreview={1}" -f $snapshotWorktree, (Get-OutputPreview -OutputLines $cleanup))
+            }
+        }
+        else {
+            Write-Warning "W_BACKUP_WORKTREE_RETAINED: Snapshot incomplete. Inspect '$snapshotWorktree' before removing it."
+        }
+    }
 }

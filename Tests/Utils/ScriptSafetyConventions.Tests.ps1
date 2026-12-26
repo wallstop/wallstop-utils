@@ -3978,7 +3978,7 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Match 'if\s*\(\s*\$retryStagedFiles\.Count\s*-eq\s*0\s*\)\s*\{[\s\S]*?E_BACKUP_GIT_COMMIT_RETRY_EMPTY_STAGE' -Because "Backup must emit explicit empty-stage diagnostics when autofix restage removes all managed staged files."
         $backupScript | Should -Match 'E_BACKUP_GIT_COMMIT_RETRY_LIMIT'
         $backupScript | Should -Match 'E_BACKUP_GIT_PULL_FAILED'
-        $backupScript | Should -Match 'E_BACKUP_GIT_PUSH_FAILED'
+        $backupScript | Should -Not -Match '(?im)\$gitExecutable\s+-C\s+\$\w+\s+push\b' -Because 'Backups and diagnostics must stay local until reviewed.'
         $backupScript | Should -Match 'function\s+Assert-BackupGitRemoteHeadOrThrow'
         $backupScript | Should -Match 'E_BACKUP_GIT_REMOTE_VERIFY_FAILED'
         $backupScript | Should -Match 'E_BACKUP_GIT_REMOTE_HEAD_MISMATCH'
@@ -3990,9 +3990,9 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Match 'E_BACKUP_GIT_RESTAGE_FAILED:[\s\S]*repositoryRoot=' -Because 'Backup restage failures must include repositoryRoot for actionable diagnostics.'
         $backupScript | Should -Match 'E_BACKUP_GIT_RESTAGE_FAILED:[\s\S]*pathspec=' -Because 'Backup restage failures must include managed pathspec diagnostics.'
         $backupScript | Should -Match 'E_BACKUP_GIT_RESTAGE_FAILED:[\s\S]*outputPreview=' -Because 'Backup restage failures must include outputPreview for actionable diagnostics.'
-        $backupScript | Should -Match 'E_BACKUP_GIT_PUSH_FAILED:[\s\S]*repositoryRoot=' -Because 'Backup push failures must include repositoryRoot for actionable diagnostics.'
-        $backupScript | Should -Match 'E_BACKUP_GIT_PUSH_FAILED:[\s\S]*outputPreview=' -Because 'Backup push failures must include outputPreview for actionable diagnostics.'
-        $backupScript | Should -Match 'E_BACKUP_GIT_TREE_DIRTY_POSTPUSH'
+        $backupScript | Should -Match 'E_BACKUP_SNAPSHOT_SAVE_FAILED:[\s\S]*outputPreview='
+        $backupScript | Should -Match 'E_BACKUP_WORKTREE_UNSAFE'
+        $backupScript | Should -Match 'E_BACKUP_GIT_TREE_DIRTY_POSTCOMMIT'
         $backupScript | Should -Match 'Assert-BackupGitRemoteHeadOrThrow\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-RemoteName\s+"origin"\s+-BranchName\s+"main"'
         $backupScript | Should -Match 'Backup git availability diagnostics:'
         $backupScript | Should -Match 'Backup git preflight diagnostics:'
@@ -4007,14 +4007,14 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Match 'E_BACKUP_GIT_STATUS_FAILED:[\s\S]*pathspec='
         $backupScript | Should -Match 'E_BACKUP_GIT_STATUS_FAILED:[\s\S]*outputPreview='
         $backupScript | Should -Match 'Assert-BackupGitTreeCleanPreflight\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-ManagedPathspecs\s+\$managedPathspecs[\s\S]*?Assert-BackupGitBranchOrThrow\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-ExpectedBranch\s+"main"[\s\S]*?Invoke-BackupGitPullWithManagedChanges\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-ManagedPathspecs\s+\$managedPathspecs[\s\S]*?foreach\s*\(\$step\s+in\s+\$applicableSteps\)'
-        $backupScript | Should -Match 'if\s*\(\s*-not\s+\$hasGitFailure\s*\)\s*\{[\s\S]*?git\s+push\s+origin\s+main'
-        $backupScript | Should -Match 'if\s*\(\s*-not\s+\$hasGitFailure\s*\)\s*\{[\s\S]*?Assert-BackupGitBranchOrThrow\s+-GitExecutable\s+\$gitExecutable\s+-RepositoryRoot\s+\$repositoryRoot\s+-ExpectedBranch\s+"main"[\s\S]*?git\s+push\s+origin\s+main'
+        $backupScript | Should -Match 'worktree\s+add\s+--quiet\s+--detach[\s\S]*?refs/wallstop/backups/[\s\S]*?\$zero\s*=\s*"0"\s*\*\s*40[\s\S]*?update-ref\s+\$ref\s+\$head\[0\]\s+\$zero'
+        $backupScript | Should -Match '\$baseCommit\s*=\s*Assert-BackupGitRemoteHeadOrThrow[\s\S]*?\$snapshotWorktree\s*=\s*New-BackupSnapshotWorktree[\s\S]*?\$repositoryRoot\s*=\s*\$snapshotWorktree[\s\S]*?foreach\s*\(\$step\s+in\s+\$applicableSteps\)'
         $backupScript | Should -Match 'W_BACKUP_GIT_COMMIT_RETRY_AUTOFIX'
         $backupScript | Should -Match 'W_BACKUP_UNATTENDED_MODE_ACTIVE'
         $backupScript | Should -Match 'W_BACKUP_GIT_COMMIT_NO_VERIFY'
         $backupScript | Should -Match 'W_BACKUP_GIT_ADD_SKIPPED_PRIOR_GIT_FAILURE'
         $backupScript | Should -Match 'W_BACKUP_GIT_COMMIT_SKIPPED_PRIOR_GIT_FAILURE'
-        $backupScript | Should -Match 'W_BACKUP_GIT_PUSH_SKIPPED_PRIOR_GIT_FAILURE'
+        $backupScript | Should -Match 'W_BACKUP_SNAPSHOT_SKIPPED_PRIOR_GIT_FAILURE'
         $backupScript | Should -Match 'if\s*\(\s*\$isUnattendedMode\s*\)\s*\{[\s\S]*?\$gitExecutable\s+-C\s+\$repositoryRoot\s+commit\s+--no-verify\s+-m\s+\$commitMessage[\s\S]*?\}\s*else\s*\{' -Because 'Unattended backup commits must bypass hooks with --no-verify, while attended commits use the retry/autofix branch.'
         $backupScript | Should -Not -Match 'while\s*\(\s*-not\s+\$commitSucceeded\s+-and\s+\$commitAttempt\s+-lt\s+\$maxCommitAttempts\s*\)[\s\S]*?--no-verify' -Because '--no-verify must remain scoped to unattended mode and not appear inside attended retry commits.'
         $backupScript | Should -Match 'function\s+Get-BackupManagedChangedFilesOrThrow'
@@ -4034,7 +4034,8 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Match 'Assert-BackupManagedPathspecs\s+-ManagedPathspecs\s+\$managedPathspecs'
         $backupScript | Should -Match '\$outsideManagedPathspec\s*=\s*@\("\."\)[\s\S]*?\$outsideManagedPathspec\s+\+=\s+":\(exclude\)\$managedPathspec"'
         $backupScript | Should -Match '"stash",\s+"push",\s+"--include-untracked"'
-        $backupScript | Should -Match 'stash\s+pop\s+--index'
+        $backupScript | Should -Match 'stash\s+apply\s+--index\s+\$stashReference'
+        $backupScript | Should -Not -Match 'stash\s+(pop|drop)\b'
         $backupScript | Should -Match 'E_BACKUP_GIT_SCOPE_PATHSPEC_EMPTY'
         $backupScript | Should -Match 'E_BACKUP_GIT_SCOPE_PATHSPEC_INVALID'
         $backupScript | Should -Match '\$outsideManagedPathspec\s*=\s*@\("\."\)'
@@ -4080,6 +4081,7 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Match 'Invoke-BackupKnownSecretSanitization\s+-RepositoryRoot\s+\$repositoryRoot\s+-RelativePaths\s+@\(backupFailureArtifactRelativePath\)|Invoke-BackupKnownSecretSanitization\s+-RepositoryRoot\s+\$repositoryRoot\s+-RelativePaths\s+@\(\$backupFailureArtifactRelativePath\)' -Because "the artifact embeds raw captured output and must pass known-secret redaction."
         $backupScript | Should -Match 'E_BACKUP_FAILURE_ARTIFACT_SECRETS_DETECTED:[\s\S]*the artifact was deleted instead of being committed' -Because "unknown secret patterns in the artifact must never reach the remote."
         $backupScript | Should -Match 'Reset-BackupSecretHygieneState[\s\S]*?artifactSecretFindingsAfterRedaction\s*=' -Because "the hygiene reader caches file text; without a reset the post-redaction rescan sees stale pre-redaction bytes and always deletes the artifact."
+        $backupScript | Should -Match 'if\s*\(\$artifactSecretFindingsAfterRedaction.Count -gt 0\)\s*\{[\s\S]*?Remove-Item -LiteralPath \$backupFailureArtifactPath -Force -ErrorAction Stop' -Because "Failed removal of rejected diagnostics must stop before either staging path."
         # Artifact serialization must be stable across PowerShell 5.1 and 7+.
         $backupScript | Should -Match 'function\s+ConvertTo-BackupFailureArtifactJson' -Because "ConvertTo-Json collapses single-element arrays on Windows PowerShell 5.1, so the document is composed from scalar-only serializations."
         $backupScript | Should -Not -Match 'ConvertTo-Json\s+-InputObject\s+\$artifactDocument'
@@ -4113,12 +4115,12 @@ Describe "Backup script safety conventions" {
         $backupScript | Should -Match 'W_BACKUP_MANAGED_FILE_LARGE:'
         $backupScript | Should -Match 'if\s*\(\$oversizeErrors\.Count\s*-gt\s*0\s*\)\s*\{\s*\$hasGitFailure\s*=\s*\$true' -Because "oversize findings must fail closed before staging so no unpushable commit is ever created."
 
-        # Phase-failure persistence: guard failures commit the small artifact by itself so the
-        # reasons are not stranded on host disk until an eventually green run deletes them.
+        # Keep a local record of guard failures without saving any blocked files.
+        $backupScript | Should -Not -Match 'worktree\s+remove\s+.*--force'
         $backupScript | Should -Match 'if\s*\(\$hasGitFailure\s*-and\s+@\(\$phaseFailures\)\.Count\s*-gt\s*0\s*-and\s+\(Test-Path\s+-LiteralPath\s+\$backupFailureArtifactPath\s+-PathType\s+Leaf\)\)' -Because "a hygiene-deleted artifact must never be re-added (which would fail or stage a deletion)."
         $backupScript | Should -Match '"-m",\s*\$artifactCommitMessage,\s*"--",\s*\$backupFailureArtifactRelativePath' -Because "the diagnostics commit must be path-limited so pre-existing staged managed changes are never swept into history."
         $backupScript | Should -Match 'Backup failure diagnostics for \$dateString \(git-phase guards failed:'
-        $backupScript | Should -Match 'if\s*\(\s*-not\s+\$artifactCommitPushed\s*\)[\s\S]*?reset\s+--quiet' -Because "a failed diagnostics push must restage cleanly for the next run."
+        $backupScript | Should -Match 'if\s*\(\$artifactCommitExitCode\s*-eq\s*0\)\s*\{\s*Save-BackupSnapshot' -Because 'Diagnostic-only commits need a local snapshot reference too.'
     }
 
     It "keeps Backup.ps1 free of unused local function definitions" {
