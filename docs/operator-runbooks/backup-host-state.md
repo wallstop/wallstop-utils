@@ -135,3 +135,37 @@ successfully with a warning on Linux and macOS without modifying that snapshot;
 run the backup on Windows when it needs to be refreshed. This prevents a
 partial container or developer-environment `.config` directory from replacing
 the Windows snapshot.
+
+## AutoHotkey v2 on Windows
+
+`Scripts/AutoHotKey` is the source for `window-control.ahk` and `komorebi-focus.ahk`.
+Edit the sources and include their matching `Config/.config` copies in the same PR.
+A Windows backup refreshes those two copies even if the machine lacks a script.
+`W_AHK_PROFILE_DRIFT` means that a host copy differs. The host file remains in place.
+Review those edits before restoring. Other AutoHotkey scripts stay opt-in.
+
+Install AutoHotkey v2 through Scoop or the standard Windows installer, then run
+
+```powershell
+pwsh -NoProfile -File .\Scripts\AutoHotKey\AutoHotkeyRestore.ps1
+```
+
+The command checks source and snapshot bytes first. It saves changed local copies under
+`%LOCALAPPDATA%\wallstop-utils\backups\AutoHotKey\<run-id>` before writing either file.
+Use `-FilesOnly` for a file repair without changing startup. The normal Windows
+`Scripts/Restore.ps1` also sets up sign-in. Existing sessions continue running.
+
+Check `shell:startup` for **Komorebi Focus** and **Window Control**. An existing
+**Start Window Control** scheduled task takes precedence if it runs the same script
+with AutoHotkey v2 at your interactive logon. For `E_AHK_TASK_CONFLICT`, check the
+account, trigger, executable and script in Task Scheduler before trying again.
+If a shortcut conflicts, inspect its target and arguments. Move it aside only if it
+is obsolete and run the command again. No binary shortcuts or account-specific launch
+paths are stored in Git.
+
+At the next sign-in the focus helper checks for a new `komorebi-hidden` window every
+500 ms. It restores `HKCU\Control Panel\Desktop\ForegroundLockTimeout` only when
+the live value is zero. An absent preference defaults to 200000 ms. An explicit
+saved zero stays zero. Hover over the helper's tray icon to check its startup reading.
+For rollback, exit the helper in the tray, remove its Startup shortcut, and copy
+the saved file back if needed. The helper never writes the registry.

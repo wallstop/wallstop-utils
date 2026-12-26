@@ -13,12 +13,33 @@ This repository contains scripts to backup and restore various application confi
 | PowerShell       | ✅      | -     | -     |
 | PowerToys        | ✅      | -     | -     |
 | Windows Terminal | ✅      | -     | -     |
+| AutoHotkey v2    | ✅      | -     | -     |
 | Komorebi         | ✅      | -     | -     |
 | Scoop            | ✅      | -     | -     |
 | WezTerm          | -\*     | ✅    | ✅    |
 | Homebrew         | -       | ✅    | -     |
 
 \*WezTerm supports Windows, but backup/restore scripts are currently Linux/macOS only.
+
+## AutoHotkey on Windows
+
+All four scripts use the same AutoHotkey v2 installation. Install it once with
+`scoop install extras/autohotkey` or update it with `scoop update autohotkey`.
+The optional `AutoCenterFocus.ahk` and `DiscordToggleMute.ahk` scripts stay
+disabled until you run them. If the launcher asks for v1, check for a stale
+script copy and follow the recovery guide below.
+
+The Windows restore installs two reviewed scripts in `$HOME/.config`. `window-control.ahk`
+handles Win+Down and Win+Up. `komorebi-focus.ahk` restores the saved Windows foreground
+timeout when Komorebi starts with a zero timeout. whkd still handles Alt+Arrow and
+Alt+Shift+Arrow. The focus helper never activates a window or hooks the keyboard.
+
+To restore just these scripts and their sign-in shortcuts, run
+`pwsh -NoProfile -File Scripts/AutoHotKey/AutoHotkeyRestore.ps1`. Use `-FilesOnly` to
+skip startup registration. The command keeps existing local edits in a separate
+backup, respects the existing Window Control task, and starts no processes.
+See [AutoHotkey recovery](docs/operator-runbooks/backup-host-state.md#autohotkey-v2-on-windows)
+for verification and rollback.
 
 ## WezTerm Configuration
 

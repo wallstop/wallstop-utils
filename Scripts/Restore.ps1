@@ -161,6 +161,7 @@ $steps = @(
     @{ Name = "PowershellRestore"; RelativeScriptPath = "Powershell/PowershellRestore.ps1"; SupportedPlatforms = @("All") },
     @{ Name = "PowerToysRestore"; RelativeScriptPath = "PowerToys/PowerToysRestore.ps1"; SupportedPlatforms = @("Windows") },
     @{ Name = "ConfigRestore"; RelativeScriptPath = "Config/ConfigRestore.ps1"; SupportedPlatforms = @("All") },
+    @{ Name = "AutoHotkeyRestore"; RelativeScriptPath = "AutoHotKey/AutoHotkeyRestore.ps1"; SupportedPlatforms = @("Windows") },
     @{ Name = "KomorebiRestore"; RelativeScriptPath = "Komorebi/KomorebiRestore.ps1"; SupportedPlatforms = @("Windows") },
     @{ Name = "WindowsTerminalRestore"; RelativeScriptPath = "WindowsTerminal/WindowsTerminalRestore.ps1"; SupportedPlatforms = @("Windows") }
 )
