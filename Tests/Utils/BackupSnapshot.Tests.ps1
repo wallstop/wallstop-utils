@@ -85,6 +85,8 @@ Describe "Local backup snapshots" {
         }
         $generator = @'
 $ErrorActionPreference = "Stop"
+$scripts = [System.IO.Path]::GetDirectoryName($PSScriptRoot)
+if ((Get-Location).Path -eq $scripts) { throw "A child could lock the temporary checkout." }
 $config = Join-Path -Path $PSScriptRoot -ChildPath "../../Config"
 [System.IO.File]::WriteAllText((Join-Path -Path $config -ChildPath "captured.txt"), "managed")
 foreach ($relative in @(".config/ludo/install_id", ".config/ludo/telemetry-queue.jsonl", ".config/opencode/cli.json.bak-123", ".config/opencode/cli.json.workaround-123")) {

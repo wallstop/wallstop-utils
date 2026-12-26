@@ -1140,8 +1140,10 @@ try {
     $sourceRoot = $repositoryRoot
     $snapshotWorktree = New-BackupSnapshotWorktree -GitExecutable $gitExecutable -RepositoryRoot $sourceRoot -BaseCommit $baseCommit
     $repositoryRoot = $snapshotWorktree
+    # Generators use their own PSScriptRoot. Keep the caller's stable Scripts
+    # directory as the working directory so long-lived children (Komorebi,
+    # whkd) cannot lock the temporary checkout against removal on Windows.
     $scriptsDirectory = Join-Path -Path $repositoryRoot -ChildPath "Scripts"
-    Set-Location -LiteralPath $scriptsDirectory
     # A fast-forward may have changed a later step. Check the actual scripts
     # before an earlier step can stop a running application.
     Assert-BackupStepScriptsExist -Steps $applicableSteps
