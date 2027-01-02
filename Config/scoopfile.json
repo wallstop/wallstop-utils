@@ -90,7 +90,7 @@
       "Info": "",
       "Name": "calibre",
       "Source": "extras",
-      "Version": "9.21.0"
+      "Version": "9.22.0"
     },
     {
       "Info": "",
@@ -103,7 +103,7 @@
       "Info": "",
       "Name": "chatgpt",
       "Source": "extras",
-      "Version": "26.1218.14179.0"
+      "Version": "26.1218.20922.0"
     },
     {
       "Info": "",
@@ -116,12 +116,6 @@
       "Name": "curl",
       "Source": "main",
       "Version": "8.24.0_5"
-    },
-    {
-      "Info": "",
-      "Name": "cursor",
-      "Source": "extras",
-      "Version": "3.37.9"
     },
     {
       "Info": "",
@@ -359,7 +353,7 @@
       "Info": "",
       "Name": "mise",
       "Source": "main",
-      "Version": "2026.12.23"
+      "Version": "2027.1.0"
     },
     {
       "Info": "",
